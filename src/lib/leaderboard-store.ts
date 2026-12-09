@@ -1,4 +1,5 @@
 import { callPortfolioState, stateOperationId } from './portfolio-state-client';
+import { DEFAULT_BOARD } from './game-variant';
 
 export const NAME_RE = /^[\p{L}\p{N} ._'-]{1,24}$/u;
 export const MAGIC_TOKEN_RE = /^(do1_)?[a-f0-9]{32,128}$/i;
@@ -21,7 +22,23 @@ export type RenameResult =
   | { ok: true }
   | { ok: false; code: 'taken' | 'no-names' };
 
-const memBoards: Record<Kind, Entry[]> = { human: [], agent: [] };
+const memBoardSets = new Map<string, Record<Kind, Entry[]>>();
+
+function memBoards(board: string): Record<Kind, Entry[]> {
+  let set = memBoardSets.get(board);
+  if (!set) {
+    set = { human: [], agent: [] };
+    memBoardSets.set(board, set);
+  }
+  return set;
+}
+
+function memNameOnAnyBoard(name: string): boolean {
+  for (const set of memBoardSets.values()) {
+    if (set.human.some((entry) => entry.name === name) || set.agent.some((entry) => entry.name === name)) return true;
+  }
+  return false;
+}
 const memOwners = new Map<string, OwnerRec>();
 const memIdEmail = new Map<string, string>();
 const memIdNames = new Map<string, Set<string>>();
@@ -57,8 +74,8 @@ export function readCookieValue(header: string | null, key: string): string | nu
   try { return decodeURIComponent(match.slice(key.length + 1)); } catch { return null; }
 }
 
-function memTop(kind: Kind): Entry[] {
-  return memBoards[kind].slice(0, TOP_N).map((entry) => ({ ...entry }));
+function memTop(board: string, kind: Kind): Entry[] {
+  return memBoards(board)[kind].slice(0, TOP_N).map((entry) => ({ ...entry }));
 }
 
 function resolveRenames(lower: string): { lower: string; rec: OwnerRec | null } {
@@ -77,20 +94,22 @@ function rememberName(ownerId: string, lower: string): void {
   memIdNames.set(ownerId, names);
 }
 
-function writeScore(kind: Kind, name: string, score: number): void {
-  memBoards[kind].push({ name, score });
-  memBoards[kind].sort((a, b) => b.score - a.score);
-  if (memBoards[kind].length > KEEP_PER_BOARD) memBoards[kind].length = KEEP_PER_BOARD;
+function writeScore(board: string, kind: Kind, name: string, score: number): void {
+  const list = memBoards(board)[kind];
+  list.push({ name, score });
+  list.sort((a, b) => b.score - a.score);
+  if (list.length > KEEP_PER_BOARD) list.length = KEEP_PER_BOARD;
 }
 
-export async function boards(): Promise<Boards> {
-  const state = await callPortfolioState<Boards>('/v1/boards', {});
-  return state ?? { human: memTop('human'), agent: memTop('agent') };
+export async function boards(board: string = DEFAULT_BOARD): Promise<Boards> {
+  const state = await callPortfolioState<Boards>('/v1/boards', { board });
+  return state ?? { human: memTop(board, 'human'), agent: memTop(board, 'agent') };
 }
 
 export async function submitScore(input: {
-  kind: Kind; name: string; score: number; ownerId: string; cookieName: string | null;
+  kind: Kind; name: string; score: number; ownerId: string; cookieName: string | null; board?: string;
 }): Promise<SubmitResult> {
+  const board = input.board ?? DEFAULT_BOARD;
   const state = await callPortfolioState<SubmitResult>('/v1/scores/submit', {
     opId: stateOperationId(), ...input,
   });
@@ -100,12 +119,11 @@ export async function submitScore(input: {
   if (rec) {
     if (rec.o !== input.ownerId) return { ok: false, code: 'taken', emailBound: rec.e === 1 };
     rememberName(input.ownerId, lower);
-    writeScore(input.kind, rec.n, input.score);
+    writeScore(board, input.kind, rec.n, input.score);
     return { ok: true, finalName: rec.n };
   }
   const cookieClaim = input.cookieName !== null && normalizeName(input.cookieName).toLowerCase() === lower;
-  const legacyExists = memBoards.human.some((entry) => entry.name === normalized)
-    || memBoards.agent.some((entry) => entry.name === normalized);
+  const legacyExists = memNameOnAnyBoard(normalized);
   if (!cookieClaim && legacyExists) return { ok: false, code: 'taken', emailBound: false };
   const newRec: OwnerRec = memIdEmail.has(input.ownerId)
     ? { o: input.ownerId, n: normalized, e: 1 }
@@ -117,7 +135,7 @@ export async function submitScore(input: {
   if (!existing) memOwners.set(lower, newRec);
   rememberName(input.ownerId, lower);
   const finalName = existing?.n ?? normalized;
-  writeScore(input.kind, finalName, input.score);
+  writeScore(board, input.kind, finalName, input.score);
   return { ok: true, finalName };
 }
 
@@ -192,8 +210,7 @@ export async function renameIdentity(input: {
   if (!olds.length) return { ok: false, code: 'no-names' };
   const existing = memOwners.get(toLower);
   if (existing && existing.o !== input.ownerId) return { ok: false, code: 'taken' };
-  const legacyExists = memBoards.human.some((entry) => entry.name === toDisplay)
-    || memBoards.agent.some((entry) => entry.name === toDisplay);
+  const legacyExists = memNameOnAnyBoard(toDisplay);
   if (!existing && legacyExists) return { ok: false, code: 'taken' };
   if (!existing) {
     memOwners.set(toLower, verified
@@ -211,8 +228,10 @@ export async function renameIdentity(input: {
     if (oldLower === toLower) continue;
     const old = memOwners.get(oldLower);
     if (!old || old.o !== input.ownerId || old.r) continue;
-    for (const kind of ['human', 'agent'] as Kind[]) {
-      for (const entry of memBoards[kind]) if (entry.name === old.n) entry.name = toDisplay;
+    for (const set of memBoardSets.values()) {
+      for (const kind of ['human', 'agent'] as Kind[]) {
+        for (const entry of set[kind]) if (entry.name === old.n) entry.name = toDisplay;
+      }
     }
     memOwners.set(oldLower, { ...old, r: toLower });
   }
@@ -231,8 +250,7 @@ export async function pushFeedback(input: {
 }
 
 export function __resetMemoryStore(): void {
-  memBoards.human.length = 0;
-  memBoards.agent.length = 0;
+  memBoardSets.clear();
   memOwners.clear();
   memIdEmail.clear();
   memIdNames.clear();

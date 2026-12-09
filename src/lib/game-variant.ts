@@ -1,20 +1,37 @@
 export const GAME_VARIANT_PARAM = 'variant';
 export const LEGACY_GAME_VARIANT = 'legacy';
 
-export type GameVersion = 2 | 'legacy';
+export type GameVersion = 3 | 2 | 'legacy';
+
+export const LATEST_GAME_VERSION = 3 as const;
 
 export const GAME_VERSIONS: { version: GameVersion; label: string; note?: string }[] = [
-  { version: 2, label: 'v2', note: 'most recent' },
+  { version: 3, label: 'v3', note: 'most recent' },
+  { version: 2, label: 'v2' },
   { version: 'legacy', label: 'Legacy' },
 ];
 
+export const DEFAULT_BOARD = 'v2';
+export const BOARD_RE = /^v[0-9]{1,3}$/;
+
 export function gameVersion(value: string | string[] | undefined): GameVersion {
   const v = Array.isArray(value) ? value[0] : value;
-  return v === LEGACY_GAME_VARIANT ? 'legacy' : 2;
+  if (v === LEGACY_GAME_VARIANT) return 'legacy';
+  if (v === '2') return 2;
+  return LATEST_GAME_VERSION;
 }
 
 export function gameVersionHref(version: GameVersion): string {
-  return version === 2 ? '/game' : `/game?${GAME_VARIANT_PARAM}=${version}`;
+  return version === LATEST_GAME_VERSION ? '/game' : `/game?${GAME_VARIANT_PARAM}=${version}`;
+}
+
+export function boardForVersion(version: GameVersion): string {
+  return version === 'legacy' ? DEFAULT_BOARD : `v${version}`;
+}
+
+export function validBoard(value: unknown): string | null {
+  if (value === undefined || value === null) return DEFAULT_BOARD;
+  return typeof value === 'string' && BOARD_RE.test(value) ? value : null;
 }
 
 const MAX_TEST_START = 1_000_000;

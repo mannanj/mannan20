@@ -81,6 +81,16 @@ const SCREAM_IDLE_SWAP_MS = 8000;
 const REVERB_SECONDS = 0.7;
 const REVERB_WET = 0.14;
 const EXP_FLOOR = 0.0001;
+const CHIME_BASE_HZ = 880;
+const CHIME_MAX_STEPS = 24;
+const CHIME_NOTES = [1, 1.26, 1.5];
+const CHIME_STEP_S = 0.045;
+const CHIME_GAIN = 0.07;
+const CHIME_DECAY_S = 0.32;
+const BONK_FROM_HZ = 220;
+const BONK_TO_HZ = 70;
+const BONK_S = 0.16;
+const BONK_GAIN = 0.12;
 
 type ProgressListener = (progress: LoadProgress) => void;
 
@@ -306,6 +316,39 @@ class EffectsSynth {
     };
     makeVoice(1, 0.045 + 0.03 * d);
     makeVoice(2.01, 0.016 + 0.01 * d);
+  }
+
+  chime(level: number): void {
+    const t = this.ctx.currentTime;
+    const base = CHIME_BASE_HZ * Math.pow(2, Math.min(level, CHIME_MAX_STEPS) / 12);
+    CHIME_NOTES.forEach((ratio, i) => {
+      const at = t + i * CHIME_STEP_S;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(base * ratio, at);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(EXP_FLOOR, at);
+      gain.gain.exponentialRampToValueAtTime(CHIME_GAIN, at + 0.006);
+      gain.gain.exponentialRampToValueAtTime(EXP_FLOOR, at + CHIME_DECAY_S);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(at);
+      osc.stop(at + CHIME_DECAY_S + 0.02);
+    });
+  }
+
+  bonk(): void {
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(BONK_FROM_HZ, t);
+    osc.frequency.exponentialRampToValueAtTime(BONK_TO_HZ, t + BONK_S);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(EXP_FLOOR, t);
+    gain.gain.exponentialRampToValueAtTime(BONK_GAIN, t + 0.005);
+    gain.gain.exponentialRampToValueAtTime(EXP_FLOOR, t + BONK_S);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + BONK_S + 0.02);
   }
 
   riser(final: boolean): void {
@@ -593,6 +636,16 @@ class ChickenAudio {
   squeak(depth: number): void {
     this.resumeContext();
     this.ensureSynth()?.squeak(depth);
+  }
+
+  chime(level: number): void {
+    this.resumeContext();
+    this.ensureSynth()?.chime(level);
+  }
+
+  bonk(): void {
+    this.resumeContext();
+    this.ensureSynth()?.bonk();
   }
 
   sizzle(level: number): void {

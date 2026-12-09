@@ -4,6 +4,7 @@ import { AccountSave } from './account-save';
 import { useCallback, useEffect, useState } from 'react';
 import { BottomSheet } from './bottom-sheet';
 import { FeedbackPopup } from './feedback-popup';
+import { DEFAULT_BOARD } from '@/lib/game-variant';
 
 const PANEL_ID = 'chicken-leaderboard-panel';
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -49,9 +50,10 @@ interface LeaderboardPanelProps {
   onClose: () => void;
   score: number;
   siteSignIn?: boolean;
+  board?: string;
 }
 
-export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = false }: LeaderboardPanelProps) {
+export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = false, board = DEFAULT_BOARD }: LeaderboardPanelProps) {
   const [boards, setBoards] = useState<Boards | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +135,7 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch('/api/game/leaderboard')
+    fetch(`/api/game/leaderboard?board=${board}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error())))
       .then((data: Boards) => {
         if (!cancelled) setBoards(data);
@@ -147,7 +149,7 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, board]);
 
   const submit = useCallback(async () => {
     const trimmed = name.trim().replace(/\s+/g, ' ');
@@ -160,7 +162,7 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
       const res = await fetch('/api/game/leaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, score, kind }),
+        body: JSON.stringify({ name: trimmed, score, kind, board }),
       });
       if (res.status === 429) {
         setError('Easy there — try again in a minute.');
@@ -190,7 +192,7 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
     } finally {
       setSubmitting(false);
     }
-  }, [name, score, isAgent, submitting, fetchIdentity]);
+  }, [name, score, isAgent, submitting, fetchIdentity, board]);
 
   const requestMagicLink = useCallback(async () => {
     const email = claimEmail.trim();
@@ -238,7 +240,7 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
       const res = await fetch('/api/game/leaderboard/rename', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to }),
+        body: JSON.stringify({ to, board }),
       });
       if (res.status === 409) {
         setRenameError('That name is taken.');
@@ -260,7 +262,7 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
     } finally {
       setRenaming(false);
     }
-  }, [renameTo, renaming, fetchIdentity]);
+  }, [renameTo, renaming, fetchIdentity, board]);
 
   const entries = boards?.[tab] ?? [];
 
@@ -302,7 +304,8 @@ export function LeaderboardPanel({ open, onToggle, onClose, score, siteSignIn = 
         testId="chicken-leaderboard-panel"
         header={open ? toggle : null}
       >
-        <div className="flex items-center justify-end gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <span data-testid="leaderboard-board" className="text-xs text-white/40">{board} scores</span>
           <div role="tablist" aria-label="Board" className="flex gap-1 rounded-full border border-white/10 p-0.5">
             {(['human', 'agent'] as const).map((kind) => (
               <button

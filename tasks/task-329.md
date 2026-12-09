@@ -1,0 +1,13 @@
+### Task 329: Chicken v3 — combo, crits, misses, per-version leaderboards
+- [x] Combo: player hits on the chicken build a streak; x2 at 10, x3 at 25, x4 at 50, x5 at 100; window tightens as it grows
+- [x] Misses on empty space and lapsed windows break the streak ("N combo lost"); best streak kept in localStorage
+- [x] Crits: 5% rising to 15% with the streak, x5 points, chime and stage shake
+- [x] Floating +N at the cursor, combo meter with draining bar, tier callouts, scream pitch rises with the streak
+- [x] Chicken moves faster while a multiplied streak is alive
+- [x] v3 is the default /game; v2 at ?variant=2 plays without the combo
+- [x] Leaderboards per version: state worker board column (existing rows = v2); legacy shares the v2 board
+- [x] Deploy state worker before the site; check a v3 score lands only on the v3 board
+- [ ] Squeeze-toy sound mixed in early and at other periods
+- [ ] Creature and boss glitches and visual artifacts
+- [ ] Jev and helpers should not leave the chicken stuck
+- Location: `src/components/game/chicken-combo.ts`, `src/components/game/combo-hud.tsx`, `src/components/game/chicken-game-v2.tsx`, `src/lib/game-variant.ts`, `src/lib/leaderboard-store.ts`, `src/app/api/game/leaderboard/`, `state-worker/src/index.ts`

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { validBoard } from '@/lib/game-variant';
 import { limitLeaderboard } from '@/lib/rate-limit';
 import {
   NAME_RE,
@@ -31,7 +32,9 @@ export async function POST(request: Request) {
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
-  const { to: rawTo, from: rawFrom } = body as Record<string, unknown>;
+  const { to: rawTo, from: rawFrom, board: rawBoard } = body as Record<string, unknown>;
+  const board = validBoard(rawBoard);
+  if (!board) return NextResponse.json({ error: 'Invalid board' }, { status: 400 });
   const to = typeof rawTo === 'string' ? normalizeName(rawTo) : '';
   const from = typeof rawFrom === 'string' ? normalizeName(rawFrom) : undefined;
   if (!NAME_RE.test(to) || (from !== undefined && !NAME_RE.test(from))) {
@@ -44,7 +47,7 @@ export async function POST(request: Request) {
       const status = result.code === 'taken' ? 409 : 400;
       return NextResponse.json({ error: result.code }, { status });
     }
-    return NextResponse.json({ ok: true, ...(await boards()) });
+    return NextResponse.json({ ok: true, ...(await boards(board)) });
   } catch {
     return NextResponse.json({ error: 'Rename unavailable' }, { status: 503 });
   }

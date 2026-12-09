@@ -93,6 +93,14 @@ function validMcpArticleSlug(value: unknown): string | null {
   return slug && MCP_ARTICLE_SLUGS.has(slug) ? slug : null;
 }
 
+export const DEFAULT_BOARD = "v2";
+const BOARD_RE = /^v[0-9]{1,3}$/;
+
+function validBoard(value: unknown): string | null {
+  if (value === undefined || value === null) return DEFAULT_BOARD;
+  return typeof value === "string" && BOARD_RE.test(value) ? value : null;
+}
+
 function validKind(value: unknown): Kind | null {
   return value === "human" || value === "agent" ? value : null;
 }
@@ -152,6 +160,16 @@ export function migratePortfolioState(sql: StateSql): void {
   sql.exec(
     "INSERT OR IGNORE INTO _sql_schema_migrations(id, applied_at) VALUES (2, unixepoch() * 1000)",
   );
+  const boardColumns = sql
+    .exec<{ name: string }>("PRAGMA table_info(board_entries)")
+    .toArray();
+  if (!boardColumns.some((column) => column.name === "board")) {
+    sql.exec(`ALTER TABLE board_entries ADD COLUMN board TEXT NOT NULL DEFAULT '${DEFAULT_BOARD}'`);
+  }
+  sql.exec("CREATE INDEX IF NOT EXISTS board_entries_board_rank ON board_entries(board, kind, score DESC, id ASC)");
+  sql.exec(
+    "INSERT OR IGNORE INTO _sql_schema_migrations(id, applied_at) VALUES (3, unixepoch() * 1000)",
+  );
 }
 
 export class PortfolioState extends DurableObject<Env> {
@@ -207,12 +225,12 @@ export class PortfolioState extends DurableObject<Env> {
     return !!this.one("SELECT 1 AS found FROM identity_emails WHERE owner_id = ?", ownerId);
   }
 
-  boards(): { human: Array<{ name: string; score: number }>; agent: Array<{ name: string; score: number }> } {
-    const board = (kind: Kind) => this.rows<{ name: string; score: number }>("SELECT name, score FROM board_entries WHERE kind = ? ORDER BY score DESC, id ASC LIMIT ?", kind, TOP_N);
+  boards(boardKey: string = DEFAULT_BOARD): { human: Array<{ name: string; score: number }>; agent: Array<{ name: string; score: number }> } {
+    const board = (kind: Kind) => this.rows<{ name: string; score: number }>("SELECT name, score FROM board_entries WHERE board = ? AND kind = ? ORDER BY score DESC, id ASC LIMIT ?", boardKey, kind, TOP_N);
     return { human: board("human"), agent: board("agent") };
   }
 
-  submitScore(input: { opId: string; kind: Kind; name: string; score: number; ownerId: string; cookieName?: string | null }): { ok: true; finalName: string } | { ok: false; code: "taken"; emailBound: boolean } {
+  submitScore(input: { opId: string; kind: Kind; name: string; score: number; ownerId: string; cookieName?: string | null; board?: string }): { ok: true; finalName: string } | { ok: false; code: "taken"; emailBound: boolean } {
     return this.operation("score.submit", input.opId, () => {
       const initial = input.name.toLowerCase();
       const { lower, row } = this.resolveOwner(initial);
@@ -227,8 +245,9 @@ export class PortfolioState extends DurableObject<Env> {
         this.ctx.storage.sql.exec("INSERT INTO owners(lower_name, owner_id, display_name, email_bound) VALUES (?, ?, ?, ?)", lower, input.ownerId, input.name, this.verified(input.ownerId) ? 1 : 0);
       }
       this.ctx.storage.sql.exec("INSERT OR IGNORE INTO identity_names(owner_id, lower_name) VALUES (?, ?)", input.ownerId, lower);
-      this.ctx.storage.sql.exec("INSERT INTO board_entries(kind, name, score, created_at) VALUES (?, ?, ?, ?)", input.kind, finalName, input.score, Date.now());
-      this.ctx.storage.sql.exec("DELETE FROM board_entries WHERE id IN (SELECT id FROM board_entries WHERE kind = ? ORDER BY score DESC, id ASC LIMIT -1 OFFSET ?)", input.kind, KEEP_PER_BOARD);
+      const boardKey = input.board ?? DEFAULT_BOARD;
+      this.ctx.storage.sql.exec("INSERT INTO board_entries(board, kind, name, score, created_at) VALUES (?, ?, ?, ?, ?)", boardKey, input.kind, finalName, input.score, Date.now());
+      this.ctx.storage.sql.exec("DELETE FROM board_entries WHERE id IN (SELECT id FROM board_entries WHERE board = ? AND kind = ? ORDER BY score DESC, id ASC LIMIT -1 OFFSET ?)", boardKey, input.kind, KEEP_PER_BOARD);
       return { ok: true as const, finalName };
     });
   }
@@ -438,7 +457,7 @@ export class PortfolioState extends DurableObject<Env> {
   adminExport(): Record<string, unknown> {
     return {
       version: 1,
-      boardEntries: this.rows("SELECT kind, name, score, created_at FROM board_entries ORDER BY id ASC"),
+      boardEntries: this.rows("SELECT board, kind, name, score, created_at FROM board_entries ORDER BY id ASC"),
       owners: this.rows("SELECT lower_name, owner_id, display_name, email_bound, renamed_to FROM owners"),
       identityNames: this.rows("SELECT owner_id, lower_name FROM identity_names"),
       identityEmails: this.rows("SELECT email, owner_id FROM identity_emails"),
@@ -451,7 +470,7 @@ export class PortfolioState extends DurableObject<Env> {
     return this.operation("admin.import", input.opId, () => {
       const imported: Record<string, number> = {};
       const arrays: Array<[string, string, string[], (row: Record<string, unknown>) => unknown[]]> = [
-        ["boardEntries", "INSERT INTO board_entries(kind, name, score, created_at) VALUES (?, ?, ?, ?)", ["kind", "name", "score", "created_at"], (row) => [row.kind, row.name, row.score, row.created_at ?? Date.now()]],
+        ["boardEntries", "INSERT INTO board_entries(board, kind, name, score, created_at) VALUES (?, ?, ?, ?, ?)", ["kind", "name", "score", "created_at"], (row) => [validBoard(row.board) ?? DEFAULT_BOARD, row.kind, row.name, row.score, row.created_at ?? Date.now()]],
         ["owners", "INSERT OR REPLACE INTO owners(lower_name, owner_id, display_name, email_bound, renamed_to) VALUES (?, ?, ?, ?, ?)", ["lower_name", "owner_id", "display_name"], (row) => [row.lower_name, row.owner_id, row.display_name, row.email_bound ? 1 : 0, row.renamed_to ?? null]],
         ["identityNames", "INSERT OR IGNORE INTO identity_names(owner_id, lower_name) VALUES (?, ?)", ["owner_id", "lower_name"], (row) => [row.owner_id, row.lower_name]],
         ["identityEmails", "INSERT OR REPLACE INTO identity_emails(email, owner_id) VALUES (?, ?)", ["email", "owner_id"], (row) => [row.email, row.owner_id]],
@@ -464,7 +483,9 @@ export class PortfolioState extends DurableObject<Env> {
         for (const row of raw) this.ctx.storage.sql.exec(statement, ...values(row as Record<string, unknown>));
         imported[key] = raw.length;
       }
-      for (const kind of ["human", "agent"] as const) this.ctx.storage.sql.exec("DELETE FROM board_entries WHERE id IN (SELECT id FROM board_entries WHERE kind = ? ORDER BY score DESC, id ASC LIMIT -1 OFFSET ?)", kind, KEEP_PER_BOARD);
+      for (const { board } of this.rows<{ board: string }>("SELECT DISTINCT board FROM board_entries")) {
+        for (const kind of ["human", "agent"] as const) this.ctx.storage.sql.exec("DELETE FROM board_entries WHERE id IN (SELECT id FROM board_entries WHERE board = ? AND kind = ? ORDER BY score DESC, id ASC LIMIT -1 OFFSET ?)", board, kind, KEEP_PER_BOARD);
+      }
       return { ok: true as const, imported };
     });
   }
@@ -536,7 +557,7 @@ export default {
     const state = env.PORTFOLIO_STATE.getByName(INSTANCE_NAME);
     try {
       const path = new URL(request.url).pathname;
-      if (path === "/v1/boards") return json(await state.boards());
+      if (path === "/v1/boards") { const board = validBoard(body.board); return board ? json(await state.boards(board)) : fail(400, "invalid_input"); }
       if (path === "/v1/identity/info") { const ownerId = validOwner(body.ownerId); return ownerId ? json(await state.identityInfo(ownerId)) : fail(400, "invalid_input"); }
       if (path === "/v1/garden/views/get") { const slug = validSlug(body.slug); return slug ? json(await state.gardenGet(slug)) : fail(400, "invalid_input"); }
       if (path === "/v1/admin/export") return json(await state.adminExport());
@@ -546,7 +567,8 @@ export default {
         const kind = validKind(body.kind), name = validName(body.name), ownerId = validOwner(body.ownerId), score = body.score;
         if (!kind || !name || !ownerId || !Number.isInteger(score) || (score as number) < 0 || (score as number) > 1_000_000_000_000) return fail(400, "invalid_input");
         const cookieName = body.cookieName === null || body.cookieName === undefined ? null : validName(body.cookieName); if (body.cookieName !== null && body.cookieName !== undefined && !cookieName) return fail(400, "invalid_input");
-        return json(await state.submitScore({ opId, kind, name, ownerId, score: score as number, cookieName }));
+        const board = validBoard(body.board); if (!board) return fail(400, "invalid_input");
+        return json(await state.submitScore({ opId, kind, name, ownerId, score: score as number, cookieName, board }));
       }
       if (path === "/v1/magic/create") { const email = validEmail(body.email); return email ? json(await state.createMagic({ opId, email })) : fail(400, "invalid_input"); }
       if (path === "/v1/magic/consume") { const token = requiredString(body.token, 200); const deviceOwnerId = body.deviceOwnerId === null || body.deviceOwnerId === undefined ? null : validOwner(body.deviceOwnerId); return token && /^do1_[a-f0-9]{64}$/i.test(token) && (body.deviceOwnerId === null || body.deviceOwnerId === undefined || deviceOwnerId) ? json(await state.consumeMagic({ opId, token, deviceOwnerId })) : fail(400, "invalid_input"); }

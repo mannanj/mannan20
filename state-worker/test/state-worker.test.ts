@@ -38,6 +38,20 @@ describe("portfolio state durable object", () => {
     await expect(stub.boards()).resolves.toEqual({ human: [{ name: "Ada", score: 80 }], agent: [] });
   });
 
+  it("keeps a separate board per game version, defaulting to v2", async () => {
+    const stub = state();
+    await stub.submitScore({ opId: "board-ver-00001", kind: "human", name: "Ada", score: 40, ownerId: "owner_abcdefgh" });
+    await stub.submitScore({ opId: "board-ver-00002", kind: "human", name: "Ada", score: 900, ownerId: "owner_abcdefgh", board: "v3" });
+    await expect(stub.boards()).resolves.toEqual({ human: [{ name: "Ada", score: 40 }], agent: [] });
+    await expect(stub.boards("v3")).resolves.toEqual({ human: [{ name: "Ada", score: 900 }], agent: [] });
+    await expect(stub.boards("v4")).resolves.toEqual({ human: [], agent: [] });
+  });
+
+  it("rejects a malformed board key on the wire", async () => {
+    const res = await SELF.fetch("https://portfolio-state-worker/v1/boards", { method: "POST", headers: { "x-state-service-key": env.STATE_SERVICE_SECRET }, body: JSON.stringify({ board: "../x" }) });
+    expect(res.status).toBe(400);
+  });
+
   it("admin board rename moves a name's rows to a new owned name, once", async () => {
     const stub = state();
     await stub.submitScore({ opId: "admin-rename-s1", kind: "agent", name: "jev", score: 1098, ownerId: "lost_owner_0001" });

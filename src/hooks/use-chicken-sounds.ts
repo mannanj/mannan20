@@ -31,7 +31,9 @@ export function useChickenSounds() {
   const dart = useCallback(() => getChickenAudio().dart(), []);
   const squeak = useCallback((depth: number) => getChickenAudio().squeak(depth), []);
   const sizzle = useCallback((level: number) => getChickenAudio().sizzle(level), []);
+  const chime = useCallback((level: number) => getChickenAudio().chime(level), []);
+  const bonk = useCallback(() => getChickenAudio().bonk(), []);
   const playCreature = useCallback((key: CreatureSoundKey) => getChickenAudio().playCreature(key), []);
 
-  return { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature };
+  return { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature, chime, bonk };
 }

@@ -1406,6 +1406,41 @@ body.gem-rain-active #header > div:first-child {
   filter: saturate(0.4) brightness(1.7);
 }
 
+@keyframes comboPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, -70%) scale(1.2); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+
+@keyframes comboCritPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-8deg); }
+  12% { opacity: 1; transform: translate(-50%, -60%) scale(1.5) rotate(4deg); }
+  30% { transform: translate(-50%, -80%) scale(1.1) rotate(-2deg); }
+  100% { opacity: 0; transform: translate(-50%, -190%) scale(1) rotate(0deg); }
+}
+
+@keyframes comboPunch {
+  0% { transform: translateX(-50%) scale(1.25); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+
+@keyframes comboLost {
+  0% { transform: translateX(-50%) scale(1.1); }
+  10% { transform: translateX(calc(-50% - 8px)); }
+  20% { transform: translateX(calc(-50% + 8px)); }
+  30% { transform: translateX(calc(-50% - 5px)); }
+  40% { transform: translateX(-50%); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(10px); opacity: 0; }
+}
+
+@keyframes comboCallout {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+  24% { transform: translate(-50%, -50%) scale(1.05); }
+  75% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -80%) scale(1); }
+}
+
 @keyframes bonusRise {
   0% { opacity: 0; transform: translate(-50%, 14px) scale(0.8); }
   18% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }

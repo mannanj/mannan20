@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { limitLeaderboard } from '@/lib/rate-limit';
+import { validBoard } from '@/lib/game-variant';
 import {
   NAME_RE,
   OWNER_COOKIE,
@@ -28,9 +29,11 @@ function withOwnerCookie(res: NextResponse, ownerId: string): NextResponse {
   return res;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const board = validBoard(new URL(request.url).searchParams.get('board'));
+  if (!board) return NextResponse.json({ error: 'Invalid board' }, { status: 400 });
   try {
-    return NextResponse.json(await boards());
+    return NextResponse.json(await boards(board));
   } catch {
     return NextResponse.json({ error: 'Leaderboard unavailable' }, { status: 503 });
   }
@@ -57,13 +60,14 @@ export async function POST(request: Request) {
   if (!body || typeof body !== 'object') {
     return NextResponse.json({ error: 'Invalid submission' }, { status: 400 });
   }
-  const { name: rawName, score, kind } = body as Record<string, unknown>;
+  const { name: rawName, score, kind, board: rawBoard } = body as Record<string, unknown>;
+  const board = validBoard(rawBoard);
   const name = typeof rawName === 'string' ? normalizeName(rawName) : '';
   const validKind: Kind | null = kind === 'agent' ? 'agent' : kind === 'human' ? 'human' : null;
   const validScore =
     typeof score === 'number' && Number.isInteger(score) && score >= 1 && score <= SCORE_MAX;
 
-  if (!validKind || !validScore || !NAME_RE.test(name)) {
+  if (!board || !validKind || !validScore || !NAME_RE.test(name)) {
     return NextResponse.json({ error: 'Invalid submission' }, { status: 400 });
   }
 
@@ -78,6 +82,7 @@ export async function POST(request: Request) {
       score,
       ownerId,
       cookieName,
+      board,
     });
     if (!submission.ok) {
       return withOwnerCookie(
@@ -89,7 +94,7 @@ export async function POST(request: Request) {
       );
     }
     return withOwnerCookie(
-      NextResponse.json({ ...(await boards()), you: { name: submission.finalName } }),
+      NextResponse.json({ ...(await boards(board)), you: { name: submission.finalName } }),
       ownerId
     );
   } catch {
