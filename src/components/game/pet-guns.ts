@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { readPetGuns, writePetGuns, type GunId, type PetGuns, type PetId } from './gear';
+import { equipGun, readPetGuns, writePetGuns, type GunId, type PetGuns, type PetId } from './gear';
 
 const EMPTY: PetGuns = {};
 const listeners = new Set<() => void>();
@@ -15,9 +15,7 @@ export function petGun(pet: PetId): GunId | null {
 }
 
 export function assignPetGun(pet: PetId, gun: GunId | null): void {
-  const next = { ...current() };
-  if (gun) next[pet] = gun;
-  else delete next[pet];
+  const next = equipGun(current(), pet, gun);
   guns = next;
   writePetGuns(next);
   for (const listen of listeners) listen();

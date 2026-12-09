@@ -1,4 +1,4 @@
-import { ORB_LABELS, ORB_LIFETIME_MS, ORB_THRESHOLDS, type OrbKind } from './chicken-orbs';
+import { ORB_LABELS, ORB_LIFETIME_MS, ORB_THRESHOLDS, POWERUP_TIME_SCALE, RETIRED_ORBS, type OrbKind } from './chicken-orbs';
 
 export interface PacePoint {
   minutes: number;
@@ -18,10 +18,11 @@ export const MS_PER_MINUTE = 60_000;
 export const PACE_END_SCORE = 2000;
 export const SCHEDULE_TICK_MS = 1000;
 
-export const ORB_GAP_MS = 20_000;
-export const ORB_GAP_JITTER_MS = 6000;
-export const ORB_GAP_MIN_MS = 8000;
-export const ORB_FIRST_GAP_MS = 8000;
+export const ORB_FREQUENCY_SCALE = 2;
+export const ORB_GAP_MS = 20_000 * ORB_FREQUENCY_SCALE;
+export const ORB_GAP_JITTER_MS = 6000 * ORB_FREQUENCY_SCALE;
+export const ORB_GAP_MIN_MS = 8000 * ORB_FREQUENCY_SCALE;
+export const ORB_FIRST_GAP_MS = 8000 * ORB_FREQUENCY_SCALE;
 export const AHEAD_RATIO = 1.25;
 export const AHEAD_GAP_FACTOR = 1.3;
 export const BEHIND_BOOST = 0.2;
@@ -42,9 +43,9 @@ export const CHAIN_SYNERGY_WINDOW_MS = 10_000;
 export const BEHIND_WEIGHT_BOOST = 2;
 
 export const FRENZY_FACTOR = 2;
-export const FRENZY_DURATION_MS = 20_000;
+export const FRENZY_DURATION_MS = 20_000 * POWERUP_TIME_SCALE;
 export const FRENZY_EXTEND_PER_CLICK_MS = 50;
-export const FRENZY_CAP_MS = 40_000;
+export const FRENZY_CAP_MS = 40_000 * POWERUP_TIME_SCALE;
 export const FRENZY_BLINK_MS = 4000;
 
 export const TALON_WEIGHTED_BIRDS: Record<string, boolean> = { hawk: false, eagle: true, phoenix: true };
@@ -145,6 +146,7 @@ export function isAhead(target: number, actual: number): boolean {
 export function unlockedKinds(score: number, behind: number): OrbKind[] {
   const early = behind >= EARLY_ACCESS_BEHIND;
   return ORB_REGISTRY_KINDS.filter((k) => {
+    if (RETIRED_ORBS.has(k)) return false;
     const d = ORB_REGISTRY[k];
     if (score >= d.unlock) return true;
     return early && !d.big && score >= d.unlock * EARLY_ACCESS_FACTOR;

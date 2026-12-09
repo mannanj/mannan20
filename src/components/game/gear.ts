@@ -36,6 +36,22 @@ export function multBadge(mult: number): string {
 
 export type PetGuns = Partial<Record<PetId, GunId>>;
 
+export const PET_NAMES: Record<PetId, string> = { jev: 'Jev', monkey: 'Monkey' };
+
+export function equipGun(guns: PetGuns, pet: PetId, gun: GunId | null): PetGuns {
+  const next: PetGuns = {};
+  for (const other of PETS) {
+    const held = guns[other];
+    if (other !== pet && held && held !== gun) next[other] = held;
+  }
+  if (gun) next[pet] = gun;
+  return next;
+}
+
+export function gunHolder(guns: PetGuns, gun: GunId): PetId | null {
+  return PETS.find((pet) => guns[pet] === gun) ?? null;
+}
+
 export function isPetId(id: string): id is PetId {
   return (PETS as readonly string[]).includes(id);
 }
@@ -45,7 +61,7 @@ export function readPetGuns(): PetGuns {
     const raw: unknown = JSON.parse(localStorage.getItem(PET_GUNS_KEY) ?? '{}');
     if (typeof raw !== 'object' || raw === null) return {};
     const guns: PetGuns = {};
-    for (const [pet, gun] of Object.entries(raw)) if (isPetId(pet) && typeof gun === 'string' && isGearItem(gun)) guns[pet] = gun;
+    for (const [pet, gun] of Object.entries(raw)) if (isPetId(pet) && typeof gun === 'string' && isGearItem(gun) && !gunHolder(guns, gun)) guns[pet] = gun;
     return guns;
   } catch {
     return {};
@@ -71,6 +87,7 @@ export const GEAR_COPY = {
   pickup: (label: string) => `Pick up ${label}`,
   pick: (pet: string) => `Pick a gun for ${pet}`,
   none: 'No gun',
+  heldBy: (pet: string) => `on ${pet}`,
 };
 
 export type IcePhase = 'none' | 'chilled' | 'solid' | 'cracking' | 'heating';

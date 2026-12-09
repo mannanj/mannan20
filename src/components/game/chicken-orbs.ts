@@ -62,6 +62,9 @@ export const ORB_LABELS: Record<OrbKind, string> = {
   jev: 'Jev ?',
 };
 
+export const POWERUP_TIME_SCALE = 2;
+export const ORB_LABEL_SCALE = 1.3;
+export const RETIRED_ORBS: ReadonlySet<OrbKind> = new Set<OrbKind>(['scatter']);
 export const ORB_LIFETIME_MS = 30_000;
 export const ORB_FADE_MS = 2000;
 export const ORB_SIZE_SCALE = 2;
@@ -99,9 +102,9 @@ export const MYSTERY_EFFECTS: { kind: OrbKind; weight: number }[] = [
   { kind: 'multiply25', weight: 2 },
 ];
 export const GIANT_FACTOR = 2.5;
-export const GIANT_DURATION_MS = 15_000;
+export const GIANT_DURATION_MS = 15_000 * POWERUP_TIME_SCALE;
 export const GIANT_SCALE = 1.6;
-export const MAGNET_DURATION_MS = 10_000;
+export const MAGNET_DURATION_MS = 10_000 * POWERUP_TIME_SCALE;
 export const MAGNET_PULL_PER_MS = 0.0022;
 export const MAGNET_MAX_SPEED = 0.9;
 export const ORB_DRIFT_SPEED = 0.05;
@@ -119,18 +122,18 @@ export const MULTIPLY_FACTORS: Partial<Record<OrbKind, number>> = {
   multiply100: 100,
 };
 export const MULTIPLY_FACTOR = 3;
-export const MULTIPLY_DURATION_MS = 15_000;
+export const MULTIPLY_DURATION_MS = 15_000 * POWERUP_TIME_SCALE;
 export const MULTIPLY_DURATIONS_MS: Partial<Record<OrbKind, number>> = {
-  multiply: 15_000,
-  multiply5: 15_000,
-  multiply10: 15_000,
-  multiply25: 12_000,
-  multiply100: 10_000,
+  multiply: 15_000 * POWERUP_TIME_SCALE,
+  multiply5: 15_000 * POWERUP_TIME_SCALE,
+  multiply10: 15_000 * POWERUP_TIME_SCALE,
+  multiply25: 12_000 * POWERUP_TIME_SCALE,
+  multiply100: 10_000 * POWERUP_TIME_SCALE,
 };
 export const MULTIPLY_BLINK_BEFORE_END_MS = 5000;
 export const MULTIPLY_VANISH_SPREAD_MS = 3000;
-export const MULTIPLY_BLINK_START_MS = 10_000;
-export const MULTIPLY_VANISH_EARLIEST_MS = 12_000;
+export const MULTIPLY_BLINK_START_MS = 10_000 * POWERUP_TIME_SCALE;
+export const MULTIPLY_VANISH_EARLIEST_MS = 12_000 * POWERUP_TIME_SCALE;
 export const MAX_CHICKENS_ON_SCREEN = 150;
 export const CLONE_DOM_LIMIT = 60;
 export const CLONE_DRIFT_SPEED = 0.054;
@@ -143,7 +146,7 @@ export const BLACK_HOLE_RADIUS = 16;
 export const VANISH_FEATHERS = 6;
 export const VANISH_FEATHERS_SWARM = 1;
 
-export const CHAIN_DURATION_MS = 15_000;
+export const CHAIN_DURATION_MS = 15_000 * POWERUP_TIME_SCALE;
 export const CHAIN_RADIUS = 200;
 export const CHAIN_MAX_ARCS = 6;
 export const CHAIN_ARC_LIFE_MS = 320;
@@ -158,11 +161,12 @@ export const BIG_EGG_POINTS = 500;
 export const BIG_EGG_CHANCE = 0.15;
 export const EGG_HATCH_MS = 10_000;
 export const EGG_HATCH_ANIM_MS = 900;
-export const EGG_W = 28;
-export const EGG_H = 36;
+export const EGG_SIZE_SCALE = 1.6;
+export const EGG_W = 28 * EGG_SIZE_SCALE;
+export const EGG_H = 36 * EGG_SIZE_SCALE;
 export const BIG_EGG_SCALE = 1.45;
 export const EGG_DROP_MS = 600;
-export const GOLDEN_LIFE_MS = 33_000;
+export const GOLDEN_LIFE_MS = 33_000 * POWERUP_TIME_SCALE;
 export const GOLDEN_BLINK_MS = 4000;
 export const MAX_GOLDEN_CHICKENS = 3;
 export const GOLDEN_HIT_VALUE = 5;
@@ -175,26 +179,27 @@ export const GOLDEN_BURST_SHARDS = 28;
 export const GOLDEN_BURST_FEATHERS = 14;
 export const GOLDEN_COLORS = ['#ffd54a', '#ffb300', '#fff3b0', '#ffe082'];
 
-export const CURSOR_BUFF_MS = 30_000;
+export const CURSOR_BUFF_MS = 30_000 * POWERUP_TIME_SCALE;
 export const SCATTER_BUFF_MS = 15_000;
 export const SCATTER_SHUFFLE_MS = 1200;
 export const SCATTER_COUNT = 8;
 export const SCATTER_RADIUS = 240;
 export const CURSOR_EXTEND_PER_CLICK_MS = 50;
-export const CURSOR_CAP_MS = 60_000;
-export const CURSOR_X5_OFFSET = 45;
-export const CURSOR_X3_OFFSET = 32;
+export const CURSOR_CAP_MS = 60_000 * POWERUP_TIME_SCALE;
+export const CURSOR_HAND_SIZE = 100;
+export const CURSOR_SCALE = CURSOR_HAND_SIZE / 78;
+export const CURSOR_X5_OFFSET = 45 * CURSOR_SCALE;
+export const CURSOR_X3_OFFSET = 32 * CURSOR_SCALE;
 export const CURSOR_RING_INNER_COUNT = 6;
-export const CURSOR_RING_INNER_RADIUS = 60;
+export const CURSOR_RING_INNER_RADIUS = 60 * CURSOR_SCALE;
 export const CURSOR_RING_OUTER_COUNT = 8;
-export const CURSOR_RING_OUTER_RADIUS = 117;
+export const CURSOR_RING_OUTER_RADIUS = 117 * CURSOR_SCALE;
 const TRIANGLE_COS = Math.cos(Math.PI / 6);
 const TRIANGLE_SIN = Math.sin(Math.PI / 6);
 export const MAX_CURSORS = 15;
-export const CURSOR_HAND_SIZE = 78
-export const CURSOR_HIT_PAD = 15;
-export const CURSOR_HAND_HOT_X = 39;
-export const CURSOR_HAND_HOT_Y = 37;
+export const CURSOR_HIT_PAD = 15 * CURSOR_SCALE;
+export const CURSOR_HAND_HOT_X = 50;
+export const CURSOR_HAND_HOT_Y = 47;
 
 export function pickMysteryEffect(last: OrbKind | null, rng: () => number): OrbKind {
   const options = MYSTERY_EFFECTS.filter((e) => e.kind !== last);
@@ -208,7 +213,7 @@ export function pickMysteryEffect(last: OrbKind | null, rng: () => number): OrbK
 }
 
 export function orbLabelPx(kind: OrbKind): number {
-  return kind === 'jev' ? ORB_LABEL_PX[kind] : ORB_LABEL_PX[kind] * ORB_SIZE_SCALE;
+  return (kind === 'jev' ? ORB_LABEL_PX[kind] : ORB_LABEL_PX[kind] * ORB_SIZE_SCALE) * ORB_LABEL_SCALE;
 }
 
 export function orbRadius(kind: OrbKind): number {

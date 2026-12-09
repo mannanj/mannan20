@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useInventory } from '@/components/inventory';
 import { ItemArt } from '@/components/inventory/item-art';
 import { labelFor } from '@/components/inventory/items';
-import { GEAR_COPY, GEAR_MULT, isGearItem, multBadge, type PetId } from './gear';
+import { GEAR_COPY, GEAR_MULT, gunHolder, isGearItem, multBadge, PET_NAMES, type PetId } from './gear';
 import { assignPetGun, usePetGuns } from './pet-guns';
 
 const BUTTON_ART_SIZE = 22;
@@ -54,7 +54,9 @@ export function PetGunPicker({ pet, name }: PetGunPickerProps) {
       </button>
       {open && (
         <div role="menu" data-testid={`${pet}-gun-menu`} className="absolute bottom-full left-1/2 mb-2 flex min-w-[170px] -translate-x-1/2 flex-col gap-0.5 rounded-xl bg-black/85 p-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.12)] backdrop-blur-md">
-          {owned.map((gun) => (
+          {owned.map((gun) => {
+            const holder = gunHolder(guns, gun);
+            return (
             <button
               key={gun}
               type="button"
@@ -69,9 +71,11 @@ export function PetGunPicker({ pet, name }: PetGunPickerProps) {
             >
               <ItemArt id={gun} size={MENU_ART_SIZE} />
               <span className="flex-1 whitespace-nowrap">{labelFor(gun)}</span>
+              {holder && holder !== pet && <span data-testid={`${pet}-gun-${gun}-holder`} className="whitespace-nowrap text-xs font-normal text-white/50">{GEAR_COPY.heldBy(PET_NAMES[holder])}</span>}
               <span className="tabular-nums text-[#7cf0a8]">{multBadge(GEAR_MULT[gun])}</span>
             </button>
-          ))}
+            );
+          })}
           {current && (
             <button
               type="button"
