@@ -33,7 +33,7 @@ const bridge = (page: Page) => page.evaluate(() => (window as unknown as { __chi
 
 async function gotoV3(page: Page, saved?: number, path = '/game?variant=3&mute=1') {
   await page.route('**/*.mp3', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/api/game/leaderboard', (route) => route.fulfill({ json: { human: [], agent: [] } }));
+  await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => route.fulfill({ json: { human: [], agent: [] } }));
   if (saved !== undefined) {
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [SAVED_SCORE_KEY, String(saved)]);
   }
@@ -66,14 +66,14 @@ test.describe('Chicken v3', () => {
     await expect(page.getByTestId('version-picker')).toHaveCount(0);
   });
 
-  test('plain /game opens the current game as v2; the picker offers v2 and Legacy until the first squeeze', async ({ page }) => {
+  test('plain /game opens the current game as v3; the picker offers v3, v2 and Legacy until the first squeeze', async ({ page }) => {
     await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [AIMBOT_LEVEL_KEY, '1']);
     await gotoV3(page, undefined, '/game');
     const picker = page.getByTestId('version-picker');
-    await expect(picker).toHaveAttribute('data-version', '2');
+    await expect(picker).toHaveAttribute('data-version', '3');
     await expect(page.getByTestId('aimbot-toggle')).toBeVisible();
     await page.getByTestId('version-picker-toggle').click();
-    await expect(page.getByTestId('version-picker-list').getByRole('link')).toHaveText([/v2\s*most recent/, 'Legacy']);
+    await expect(page.getByTestId('version-picker-list').getByRole('link')).toHaveText([/v3\s*most recent/, 'v2', 'Legacy']);
     await page.getByTestId('version-option-legacy').click();
     await expect(page).toHaveURL(/variant=legacy/);
     await expect(page.getByTestId('version-picker')).toHaveAttribute('data-version', 'legacy', { timeout: 30_000 });

@@ -38,7 +38,7 @@ function percentile(values: number[], p: number) {
 test('crowded fire-era scene keeps frame times under budget on WebKit', async ({ page }) => {
   test.slow();
   await page.route('**/*.mp3', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/api/game/leaderboard', (route) => route.fulfill({ json: { human: [], agent: [] } }));
+  await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => route.fulfill({ json: { human: [], agent: [] } }));
   await page.addInitScript(() => {
     localStorage.setItem('chicken-aimbot-level', '1');
     window.__frames = [];

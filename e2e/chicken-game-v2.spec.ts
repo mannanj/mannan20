@@ -18,7 +18,7 @@ async function gotoGame(page: Page, query: string) {
     localStorage.removeItem('chicken-v3-score');
   });
   await page.route('**/*.mp3', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/api/game/leaderboard', (route) =>
+  await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) =>
     route.fulfill({ json: { human: [], agent: [] } })
   );
   await page.goto(`/game${query}`);

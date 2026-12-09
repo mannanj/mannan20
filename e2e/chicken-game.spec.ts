@@ -260,7 +260,7 @@ test.describe('chicken game', () => {
 
   test('leaderboard tabs, submission, and cookie-remembered identity', async ({ page }) => {
     const posted: Array<Record<string, unknown>> = [];
-    await page.route('**/api/game/leaderboard', (route) => {
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as Record<string, unknown>;
         posted.push(body);
@@ -296,7 +296,7 @@ test.describe('chicken game', () => {
     await page.getByTestId('leaderboard-agent-checkbox').check();
     await page.getByTestId('leaderboard-submit').click();
     await expect.poll(() => posted.length).toBe(1);
-    expect(posted[0]).toEqual({ name: 'Testy', score: 5, kind: 'agent' });
+    expect(posted[0]).toEqual({ name: 'Testy', score: 5, kind: 'agent', board: 'v2' });
     await expect(panel).toContainText('Testy');
 
     const cookies = await page.evaluate(() => document.cookie);
@@ -739,7 +739,7 @@ test.describe('chicken game', () => {
   });
 
   test('leaderboard toggle sits bottom-center with a caret that flips open', async ({ page }) => {
-    await page.route('**/api/game/leaderboard', (route) =>
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) =>
       route.fulfill({ json: { human: [], agent: [] } })
     );
     await gotoGame(page);

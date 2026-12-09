@@ -38,7 +38,7 @@ test.describe('chicken leaderboard identity', () => {
         },
       })
     );
-    await page.route('**/api/game/leaderboard', (route) => {
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => {
       if (route.request().method() === 'POST') {
         return route.fulfill({
           status: 409,
@@ -77,7 +77,7 @@ test.describe('chicken leaderboard identity', () => {
     await page.route('**/api/game/leaderboard/me', (route) =>
       route.fulfill({ json: { names: ['Testy'], email: 't***@e***.com', verified: true } })
     );
-    await page.route('**/api/game/leaderboard', (route) =>
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) =>
       route.fulfill({ json: { human: [], agent: [] } })
     );
     await gotoGame(page, '?claim=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
@@ -106,7 +106,7 @@ test.describe('chicken leaderboard identity', () => {
         json: { ok: true, human: [{ name: 'Fresh Name', score: 99 }], agent: [] },
       });
     });
-    await page.route('**/api/game/leaderboard', (route) =>
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) =>
       route.fulfill({ json: { human: [{ name: 'Old One', score: 99 }], agent: [] } })
     );
     await gotoGame(page);
@@ -117,13 +117,13 @@ test.describe('chicken leaderboard identity', () => {
     await page.getByTestId('leaderboard-rename-input').fill('Fresh Name');
     await page.getByTestId('leaderboard-rename-save').click();
 
-    await expect.poll(() => renameBody).toEqual({ to: 'Fresh Name' });
+    await expect.poll(() => renameBody).toEqual({ to: 'Fresh Name', board: 'v2' });
     await expect(page.getByTestId('chicken-leaderboard-panel')).toContainText('Fresh Name');
   });
 
   test('feedback popup slides into validation, auto-sends, never shows an email', async ({ page }) => {
     const feedbackPosts: Array<Record<string, unknown>> = [];
-    await page.route('**/api/game/leaderboard', (route) =>
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) =>
       route.fulfill({ json: { human: [], agent: [] } })
     );
     await page.route('**/api/validate-contact', (route) =>
@@ -170,7 +170,7 @@ test.describe('chicken leaderboard identity', () => {
     await context.addCookies([
       { name: 'contact_revealed', value: '1', url: 'http://localhost:3847' },
     ]);
-    await page.route('**/api/game/leaderboard', (route) =>
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) =>
       route.fulfill({ json: { human: [], agent: [] } })
     );
     await page.route('**/api/game/feedback', (route) =>
@@ -190,7 +190,7 @@ test.describe('chicken leaderboard identity', () => {
     await page.route('**/api/game/leaderboard/me', (route) =>
       route.fulfill({ json: { names: [], email: null, verified: false } })
     );
-    await page.route('**/api/game/leaderboard', (route) => {
+    await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON() as { name: string; score: number };
         return route.fulfill({

@@ -8,7 +8,7 @@ const scoreOf = (page: Page) => page.evaluate(() => (window as unknown as { __ch
 
 async function openV3(page: Page, query = '') {
   await page.route('**/*.mp3', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/api/game/leaderboard', (route) => route.fulfill({ json: { human: [], agent: [] } }));
+  await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => route.fulfill({ json: { human: [], agent: [] } }));
   await page.goto(`/game?variant=3${query}`);
   await page.waitForFunction(() => (window as unknown as { __chicken?: unknown }).__chicken !== undefined);
   await page.waitForSelector('[data-testid="chicken-loader"]', { state: 'detached', timeout: 30_000 });

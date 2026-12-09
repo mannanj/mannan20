@@ -51,7 +51,7 @@ const chickenTransform = (page: Page) => page.getByTestId('chicken').evaluate((e
 
 async function openGame(page: Page) {
   await page.route('**/*.mp3', (route) => route.fulfill({ status: 404 }));
-  await page.route('**/api/game/leaderboard', (route) => route.fulfill({ json: { human: [], agent: [] } }));
+  await page.route(/\/api\/game\/leaderboard(\?|$)/, (route) => route.fulfill({ json: { human: [], agent: [] } }));
   await page.goto('/game?variant=3');
   await page.waitForFunction(() => (window as unknown as HandWindow).__chicken !== undefined);
   await page.waitForSelector('[data-testid="chicken-loader"]', { state: 'detached', timeout: 30_000 });
