@@ -26,6 +26,11 @@ interface Flight {
   from: Point;
 }
 
+export interface UseResult {
+  note: string;
+  spend?: boolean;
+}
+
 interface InventoryContextValue {
   items: InventoryItem[];
   hydrated: boolean;
@@ -36,11 +41,12 @@ interface InventoryContextValue {
   has: (id: string) => boolean;
   use: (id: string) => void;
   grant: (id: string, from?: Point) => void;
+  note: { text: string; key: number } | null;
 }
 
 interface InventoryProviderProps {
   children: ReactNode;
-  onUse?: (id: string) => void;
+  onUse?: (id: string) => UseResult | void;
 }
 
 const InventoryContext = createContext<InventoryContextValue | null>(null);
@@ -51,6 +57,8 @@ export function InventoryProvider({ children, onUse }: InventoryProviderProps) {
   const [flights, setFlights] = useState<Flight[]>([]);
   const [bounceKey, setBounceKey] = useState(0);
   const [lastAdded, setLastAdded] = useState<InventoryContextValue['lastAdded']>(null);
+  const [note, setNote] = useState<InventoryContextValue['note']>(null);
+  const noteKeyRef = useRef(0);
   const flightKeyRef = useRef(0);
   const onUseRef = useRef(onUse);
   onUseRef.current = onUse;
@@ -101,8 +109,12 @@ export function InventoryProvider({ children, onUse }: InventoryProviderProps) {
   const has = useCallback((id: string) => items.some((i) => i.id === id && i.count > 0), [items]);
 
   const use = useCallback((id: string) => {
-    onUseRef.current?.(id);
-  }, []);
+    const result = onUseRef.current?.(id);
+    if (!result) return;
+    noteKeyRef.current += 1;
+    setNote({ text: result.note, key: noteKeyRef.current });
+    if (result.spend) remove(id);
+  }, [remove]);
 
   const grant = useCallback((id: string, from?: Point) => {
     const origin = from ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -119,8 +131,8 @@ export function InventoryProvider({ children, onUse }: InventoryProviderProps) {
   );
 
   const value = useMemo(
-    () => ({ items, hydrated, bounceKey, lastAdded, add, remove, has, use, grant }),
-    [items, hydrated, bounceKey, lastAdded, add, remove, has, use, grant]
+    () => ({ items, hydrated, bounceKey, lastAdded, add, remove, has, use, grant, note }),
+    [items, hydrated, bounceKey, lastAdded, add, remove, has, use, grant, note]
   );
 
   return (

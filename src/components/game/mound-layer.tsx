@@ -77,6 +77,13 @@ const HEAD_CLIP_H = 62;
 const MONGOOSE_LAP_MS = 1400;
 const MONGOOSE_LAP_STEP_MS = 170;
 
+const MONGOOSE_FLOOR_PAD = 6;
+const MONGOOSE_EDGE_PX = 80;
+
+function petFloor(): number {
+  return window.innerHeight - MONGOOSE_FLOOR_PAD;
+}
+
 export function MoundLayer({ controlRef, groundY, target, skin, tier, hit, bite, setCursorShape, burst, onDone }: MoundLayerProps) {
   const { grant } = useInventory();
   const portsRef = useRef({ groundY, target, hit, bite, setCursorShape, burst, onDone, grant });
@@ -146,7 +153,7 @@ export function MoundLayer({ controlRef, groundY, target, skin, tier, hit, bite,
           noteTimerRef.current = window.setTimeout(() => setNote(null), JEV_NOTE_MS);
           return;
         }
-        petPosRef.current = { x: window.innerWidth - 60, y: portsRef.current.groundY() };
+        petPosRef.current = { x: window.innerWidth - 60, y: petFloor() };
         setPet('friend');
       },
     }),
@@ -182,7 +189,7 @@ export function MoundLayer({ controlRef, groundY, target, skin, tier, hit, bite,
         setMounds([]);
         setSplitOrb(false);
         portsRef.current.onDone();
-        petPosRef.current = { x: window.innerWidth * 0.7, y: portsRef.current.groundY() };
+        petPosRef.current = { x: window.innerWidth * 0.7, y: petFloor() };
         setPet('wander');
         return;
       }
@@ -230,7 +237,7 @@ export function MoundLayer({ controlRef, groundY, target, skin, tier, hit, bite,
       const dt = Math.min(50, now - last);
       last = now;
       const pos = petPosRef.current;
-      const floor = portsRef.current.groundY();
+      const floor = petFloor();
       if (pet === 'wander') {
         pos.x += dir * MONGOOSE_RUN_PX_PER_MS * 0.5 * dt;
         pos.y = floor;
@@ -251,11 +258,12 @@ export function MoundLayer({ controlRef, groundY, target, skin, tier, hit, bite,
         }
       } else {
         const at = portsRef.current.target();
-        const dist = Math.hypot(at.x - pos.x, at.y - pos.y);
+        const spot = { x: Math.max(MONGOOSE_EDGE_PX, Math.min(window.innerWidth - MONGOOSE_EDGE_PX, at.x)), y: floor };
+        const dist = Math.hypot(spot.x - pos.x, spot.y - pos.y);
         if (dist > 30) {
           const step = Math.min(dist, MONGOOSE_RUN_PX_PER_MS * 2 * dt);
-          pos.x += ((at.x - pos.x) / dist) * step;
-          pos.y += ((at.y - pos.y) / dist) * step;
+          pos.x += ((spot.x - pos.x) / dist) * step;
+          pos.y += ((spot.y - pos.y) / dist) * step;
         } else {
           owed += dt;
           const every = 1000 / MONGOOSE_POINTS_PER_SECOND;

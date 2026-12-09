@@ -1,0 +1,16 @@
+export const USE_NOTES = {
+  skin: 'Skin on',
+  worn: 'Worn: more points',
+  alreadyWorn: 'Already wearing it',
+  magnet: 'Magnet on',
+  shield: 'Worn: more points and a shield',
+  mane: 'Golden mane on',
+  petHere: (name: string) => `${name} is here`,
+  gunOn: (gun: string, pet: string) => `${gun} on ${pet}`,
+  gunNeedsPet: 'Needs Jev or the monkey to hold it',
+  mongoose: 'Mongoose is coming',
+  gateOpens: 'The gate opens',
+  gateBehind: 'The gate is already behind you',
+  swordOn: 'Sword in hand',
+  swordOff: 'Sword put away',
+};

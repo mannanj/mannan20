@@ -206,7 +206,7 @@ export function MonkeyLayer({ controlRef, jungle, dartSound, speak, targets, pau
             portsRef.current.speak();
             portsRef.current.grant(MONKEY_ITEM_ID, { x: e.clientX, y: e.clientY });
           }}
-          className="fixed right-[14%] top-[7%] z-[30] h-[120px] w-[120px] cursor-pointer animate-[chickenBob_1.6s_ease-in-out_infinite]"
+          className="fixed bottom-[96px] right-[14%] z-[30] h-[120px] w-[120px] cursor-pointer animate-[chickenBob_1.6s_ease-in-out_infinite]"
         >
           <img src={MONKEY_ART.sit} alt="" draggable={false} className="h-full w-full object-contain" />
         </button>

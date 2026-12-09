@@ -398,7 +398,7 @@ import { SoundToggle } from './sound-toggle';
 import { installSoundMute } from '@/lib/sound-mute';
 import { CAST_IDS, CAST_KEYS, CANNON_HIT_RADIUS, zoneLimitY, type CastId } from './cannon';
 import { readJevReadyAt } from './jev-helper';
-import { ICE_COLORS, PETS, isGearItem, type GunId } from './gear';
+import { ICE_COLORS, PET_NAMES, PETS, isGearItem, type GunId } from './gear';
 import { assignPetGun, petGun } from './pet-guns';
 import { CreatureDuel, type DuelDef } from './creature-duel';
 import { BACKYARD_SCENE_ID, ScenePicker, useSceneLog } from './scene-picker';
@@ -407,8 +407,11 @@ import { boardForVersion, LATEST_GAME_VERSION, type GameVersion } from '@/lib/ga
 import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT, COMBO_TIERS, CRIT_FACTOR, newCombo, registerHit, type ComboHit } from './chicken-combo';
 import { ComboHud, type ComboHudHandle } from './combo-hud';
 import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
+import { depthScale, newDepth, restScale, stepDepth } from './chicken-depth';
 import type { MonologueChoice } from './chicken-monologue';
-import { InventoryBag, InventoryProvider, isGameItemId, useInventory, type GameItemId, type InventoryItem } from '@/components/inventory';
+import { InventoryBag, InventoryProvider, isGameItemId, useInventory, type GameItemId, type InventoryItem, type UseResult } from '@/components/inventory';
+import { labelFor } from '@/components/inventory/items';
+import { USE_NOTES } from './item-use-copy';
 import {
   FINAL_TIER,
   MERCY_DELAY_MS,
@@ -644,6 +647,7 @@ const TIER_SHAKE_PX = 14;
 const CRIT_CHIME_STEPS = 12;
 const TIER_CHIME_STEPS = 4;
 const POP_RISE_PX = 24;
+const DEPTH_MAX_DT_MS = 50;
 const MYSTERY_REVEAL_EDGE_PX = 100;
 const MYSTERY_REVEAL_MIN_Y = 340;
 const TEXT_SCRIM = '[text-shadow:0_0_2px_rgba(0,0,0,0.65),0_1px_10px_rgba(0,0,0,0.6)]';
@@ -1075,7 +1079,7 @@ function applyFeatherSkin(id: FeatherSkinItemId): void {
   featherSkinHandler?.(id);
 }
 
-let creatureItemHandler: ((id: string) => void) | null = null;
+let creatureItemHandler: ((id: string) => UseResult | void) | null = null;
 const CREATURE_RELEASE_PUSH = 0.35;
 const CREATURE_FLY_UP_PUSH = 0.3;
 const CREATURE_TOP_MARGIN = 12;
@@ -1101,9 +1105,10 @@ const SWARM_LIFE_MS = 600_000;
 const SLASH_SOUND_GAP_MS = 120;
 const LOD_KEY_TIERS = 8;
 
-export function onUseItem(itemId: string): void {
-  if (isFeatherSkinItem(itemId)) applyFeatherSkin(itemId);
-  creatureItemHandler?.(itemId);
+export function onUseItem(itemId: string): UseResult | void {
+  if (!isFeatherSkinItem(itemId)) return creatureItemHandler?.(itemId);
+  applyFeatherSkin(itemId);
+  return creatureItemHandler?.(itemId) ?? { note: USE_NOTES.skin };
 }
 
 interface BridgeWindow {
@@ -1516,6 +1521,8 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const mountAtRef = useRef(0);
   const comboRef = useRef({ count: 0, lastAt: 0 });
   const streakRef = useRef(newCombo());
+  const depthRef = useRef(newDepth());
+  const depthTsRef = useRef(0);
   const stageElRef = useRef<HTMLDivElement>(null);
   const comboHudRef = useRef<ComboHudHandle | null>(null);
   const streakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2374,30 +2381,58 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       setUnlockedSkins(unlockSkin(skinId));
       selectSkin(skinId);
     };
-    creatureItemHandler = (id) => {
+    creatureItemHandler = (id): UseResult | void => {
+      const wasWorn = wornRef.current.has(id);
       if (id in MYTHIC_BONUS) {
         wornRef.current.add(id);
         multRef.current = stackedMultiplier(wornRef.current);
       }
-      if (id === YARN_BALL_ITEM_ID) magnetUntilRef.current = Math.max(performance.now(), magnetUntilRef.current) + MAGNET_DURATION_MS;
-      if (id === GOLDEN_MANE_ITEM_ID) setManeOn(true);
-      if (id === JEV_ITEM_ID) jevRef.current?.wake();
-      if (id === MONKEY_ITEM_ID) monkeyRef.current?.wake();
+      if (id === YARN_BALL_ITEM_ID) {
+        magnetUntilRef.current = Math.max(performance.now(), magnetUntilRef.current) + MAGNET_DURATION_MS;
+        return { note: USE_NOTES.magnet, spend: true };
+      }
+      if (id === GOLDEN_MANE_ITEM_ID) {
+        setManeOn(true);
+        return { note: wasWorn ? USE_NOTES.alreadyWorn : USE_NOTES.mane };
+      }
+      if (id === JEV_ITEM_ID) {
+        jevRef.current?.wake();
+        return { note: USE_NOTES.petHere(PET_NAMES.jev) };
+      }
+      if (id === MONKEY_ITEM_ID) {
+        monkeyRef.current?.wake();
+        return { note: USE_NOTES.petHere(PET_NAMES.monkey) };
+      }
       if (isGearItem(id)) {
         const pets = PETS.filter((p) => itemsRef.current.some((i) => i.id === p));
         const pet = pets.find((p) => !petGun(p)) ?? pets[0];
-        if (pet) assignPetGun(pet, id);
+        if (!pet) return { note: USE_NOTES.gunNeedsPet };
+        assignPetGun(pet, id);
+        return { note: USE_NOTES.gunOn(labelFor(id), PET_NAMES[pet]) };
       }
-      if (id === MOUND_ITEM_ID) moundRef.current?.wakePet();
-      if (id === HYDRA_SCALE_ITEM_ID) shieldRef.current += 1;
-      if (id === GATE_KEY_ITEM_ID && eraRef.current.index < eraIndexById(GATE_KEY_ERA_ID)) gateKeyRef.current?.();
+      if (id === MOUND_ITEM_ID) {
+        moundRef.current?.wakePet();
+        return { note: USE_NOTES.mongoose };
+      }
+      if (id === HYDRA_SCALE_ITEM_ID) {
+        if (wasWorn) return { note: USE_NOTES.alreadyWorn };
+        shieldRef.current += 1;
+        return { note: USE_NOTES.shield };
+      }
+      if (id === GATE_KEY_ITEM_ID) {
+        if (eraRef.current.index >= eraIndexById(GATE_KEY_ERA_ID)) return { note: USE_NOTES.gateBehind };
+        gateKeyRef.current?.();
+        return { note: USE_NOTES.gateOpens };
+      }
       if (id === SWORD_ITEM_ID) {
         const sword = swordRef.current;
         sword.equipped = !sword.equipped;
         sword.lastX = -1;
         sword.lastY = -1;
         setSwordOn(sword.equipped);
+        return { note: sword.equipped ? USE_NOTES.swordOn : USE_NOTES.swordOff };
       }
+      if (id in MYTHIC_BONUS) return { note: wasWorn ? USE_NOTES.alreadyWorn : USE_NOTES.worn };
     };
     return () => {
       featherSkinHandler = null;
@@ -5517,10 +5552,16 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         const hidden = rootSplitRef.current || (moundRef.current?.active() && !moundRef.current.pull()) ? 'hidden' : 'visible';
         if (chickenElRef.current.style.visibility !== hidden) chickenElRef.current.style.visibility = hidden;
         renderRotRef.current = ((p.rotation + wobble + p.bank) * Math.PI) / 180;
-        renderScaleRef.current.sx = (1 + sizeBoostRef.current) * stageScale;
-        renderScaleRef.current.sy = (1 + sizeBoostRef.current) * stageScale * rollRef.current;
+        const depthFree = !scripted && !creatureHold && !rootBusy && modeRef.current === 'flying';
+        const depthDt = depthTsRef.current ? Math.min(ts - depthTsRef.current, DEPTH_MAX_DT_MS) : 0;
+        depthTsRef.current = ts;
+        const depth = depthScale(stepDepth(depthRef.current, ts, depthDt, depthFree, Math.random)) / restScale();
+        const sx = (1 + sizeBoostRef.current) * stageScale * depth;
+        const sy = sx * rollRef.current;
+        renderScaleRef.current.sx = sx;
+        renderScaleRef.current.sy = sy;
         chickenElRef.current.style.transform =
-          `translate(${p.x}px, ${p.y}px) rotate(${p.rotation + wobble + p.bank}deg) scale(${((1 + sizeBoostRef.current) * stageScale).toFixed(3)}, ${((1 + sizeBoostRef.current) * stageScale * rollRef.current).toFixed(3)})`;
+          `translate(${p.x}px, ${p.y}px) rotate(${p.rotation + wobble + p.bank}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
         chickenElRef.current.style.setProperty('--bend', `${bendRef.current.toFixed(1)}deg`);
         if (flapMs !== flapMsRef.current) {
           flapMsRef.current = flapMs;

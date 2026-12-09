@@ -18,7 +18,7 @@ interface InventoryBagProps {
 }
 
 export function InventoryBag({ forceClosed = false, onOpenChange }: InventoryBagProps = {}) {
-  const { items, hydrated, bounceKey, lastAdded, use } = useInventory();
+  const { items, hydrated, bounceKey, lastAdded, use, note } = useInventory();
   const [open, setOpen] = useState(false);
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
@@ -67,8 +67,13 @@ export function InventoryBag({ forceClosed = false, onOpenChange }: InventoryBag
       {open && (
         <div
           data-testid="inventory-panel"
-          className="absolute bottom-12 right-0 flex max-h-[60vh] w-56 flex-col gap-1 overflow-y-auto rounded-xl border border-[#2a1305] bg-[#2a1708]/95 p-2 text-[#f3e3c7] shadow-xl backdrop-blur-md"
+          className="absolute bottom-12 right-0 flex max-h-[60vh] w-64 flex-col gap-1 overflow-y-auto rounded-xl border border-[#2a1305] bg-[#2a1708]/95 p-2 text-[#f3e3c7] shadow-xl backdrop-blur-md"
         >
+          {note && (
+            <p key={note.key} data-testid="inventory-note" aria-live="polite" className="px-2 pb-1 text-sm font-semibold text-[#ffd58a]">
+              {note.text}
+            </p>
+          )}
           {items.length === 0 && <div className="px-2 py-3 text-center text-xs text-[#f3e3c7]/60">Empty</div>}
           {items.filter((item) => !RETIRED_ITEMS.has(item.id)).map((item) => {
             const usable = definitionFor(item.id)?.usable ?? false;
@@ -90,7 +95,7 @@ export function InventoryBag({ forceClosed = false, onOpenChange }: InventoryBag
                     type="button"
                     onClick={() => use(item.id)}
                     data-testid={`inventory-use-${item.id}`}
-                    className="cursor-pointer rounded-md bg-[#8a4a22] px-2 py-0.5 text-[11px] font-medium text-white transition-colors hover:bg-[#a35a2a]"
+                    className="min-h-[36px] min-w-[56px] cursor-pointer touch-manipulation rounded-lg bg-[#8a4a22] px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#a35a2a]"
                   >
                     Use
                   </button>
