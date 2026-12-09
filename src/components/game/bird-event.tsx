@@ -148,7 +148,7 @@ export const BIRD_LOOK_MS = 600;
 export const BIRD_DEPART_DELAY_MS = 5000;
 export const BIRD_BIG_FLAP_AT_MS = 6000;
 export const BIRD_RECEDE_MS = 10_000;
-const APPROACH_MS = 1900;
+const APPROACH_MS = 3200;
 const GRAB_MS = 450;
 const RECOIL_MS = 700;
 const FLAP_EVERY_MS = 2000;
@@ -169,10 +169,12 @@ const MAX_BANK_DEG = 32;
 const BANK_FRAME_DEG = 16;
 const BANK_GAIN = 30_000;
 const BANK_LERP = 0.14;
-const APPROACH_START_SCALE = 0.55;
+const APPROACH_START_SCALE = 0.12;
+const HORIZON_Y_FRAC = 0.32;
+const HORIZON_X_FRAC = 0.22;
+const APPROACH_FADE_IN = 0.12;
 const APPROACH_BOB_PX = 4;
 const EDGE_MARGIN = 24;
-const SPAWN_OFFSET = 160;
 const CTRL_ALONG = 0.6;
 const SWOOP_DEPTH = 220;
 const RECOIL_DX = -10;
@@ -606,7 +608,7 @@ export function startBird(s: BirdState, kind: BirdKind, ts: number, cx: number, 
   s.phase = 'approach';
   s.phaseAt = ts;
   const fromRight = cx < vw / 2;
-  s.start = { x: fromRight ? vw + SPAWN_OFFSET : -SPAWN_OFFSET, y: -SPAWN_OFFSET / 2 };
+  s.start = { x: fromRight ? vw * (1 - HORIZON_X_FRAC) : vw * HORIZON_X_FRAC, y: vh * HORIZON_Y_FRAC };
   s.ctrl = { x: s.start.x + (cx - s.start.x) * CTRL_ALONG, y: Math.min(vh - EDGE_MARGIN * 2, cy + SWOOP_DEPTH) };
   s.pos = { ...s.start };
   s.prevPos = { ...s.start };
@@ -1008,10 +1010,10 @@ export function tickBird(s: BirdState, els: BirdEls, ctx: BirdCtx): BirdTickResu
       s.bank += (target - s.bank) * BANK_LERP;
       s.heading = heading;
     }
-    s.scale = APPROACH_START_SCALE + (1 - APPROACH_START_SCALE) * e;
+    s.scale = APPROACH_START_SCALE / (APPROACH_START_SCALE + (1 - APPROACH_START_SCALE) * (1 - e));
     const name = Math.abs(s.bank) > BANK_FRAME_DEG ? 'bank' : wingbeatFrame(ts);
     const bob = Math.sin(ts / 85) * APPROACH_BOB_PX;
-    placeFlight(s, els, ts, name, s.pos.x, s.pos.y + bob, spec.flightSpan * s.scale, ` rotate(${s.bank.toFixed(1)}deg)`, 1);
+    placeFlight(s, els, ts, name, s.pos.x, s.pos.y + bob, spec.flightSpan * s.scale, ` rotate(${s.bank.toFixed(1)}deg)`, clamp(t / APPROACH_FADE_IN, 0, 1));
     if (t >= 1) {
       s.intercept = { x: ctx.chickenCx, y: ctx.chickenCy };
       s.grabFrom = { ...s.intercept };

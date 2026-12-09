@@ -24,6 +24,8 @@ const POP_CLASS: Record<PopKind, string> = {
 };
 const POP_JITTER_PX = 18;
 const MAX_POPS = 40;
+const POP_TOP_PX = 140;
+const POP_EDGE_PX = 70;
 const LOST_MS = 900;
 const CALLOUT_MS = 1100;
 
@@ -110,8 +112,9 @@ export function ComboHud({ handleRef, layerClass }: ComboHudProps) {
         el.textContent = text;
         el.dataset.kind = kind;
         el.className = `absolute font-black tabular-nums whitespace-nowrap [text-shadow:0_2px_10px_rgba(0,0,0,0.6)] ${POP_CLASS[kind]}`;
-        el.style.left = `${x + (Math.random() * 2 - 1) * POP_JITTER_PX}px`;
-        el.style.top = `${y}px`;
+        const px = x + (Math.random() * 2 - 1) * POP_JITTER_PX;
+        el.style.left = `${Math.max(POP_EDGE_PX, Math.min(window.innerWidth - POP_EDGE_PX, px))}px`;
+        el.style.top = `${Math.max(POP_TOP_PX, Math.min(window.innerHeight - POP_EDGE_PX, y))}px`;
         el.style.animation = kind === 'crit' ? 'comboCritPop 900ms ease-out forwards' : 'comboPop 700ms ease-out forwards';
         el.addEventListener('animationend', () => el.remove(), { once: true });
         layer.appendChild(el);
