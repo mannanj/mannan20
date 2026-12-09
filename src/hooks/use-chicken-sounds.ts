@@ -7,6 +7,7 @@ import {
   type LoadProgress,
   type RiserResult,
   type ScreamResult,
+  type ToyKind,
 } from '@/lib/chicken-audio';
 
 export function useChickenSounds() {
@@ -33,7 +34,8 @@ export function useChickenSounds() {
   const sizzle = useCallback((level: number) => getChickenAudio().sizzle(level), []);
   const chime = useCallback((level: number) => getChickenAudio().chime(level), []);
   const bonk = useCallback(() => getChickenAudio().bonk(), []);
+  const playToy = useCallback((kind: ToyKind, rate: number): ScreamResult | null => getChickenAudio().playToy(kind, rate), []);
   const playCreature = useCallback((key: CreatureSoundKey) => getChickenAudio().playCreature(key), []);
 
-  return { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature, chime, bonk };
+  return { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature, chime, bonk, playToy };
 }

@@ -1410,21 +1410,11 @@ function render(spec: CreatureSpec, s: CreatureState, els: CreatureEls, ctx: Cre
     const mask = asset.fadeBottom ? CYCLOPS_FADE_MASK : '';
     cur.style.maskImage = mask;
     cur.style.webkitMaskImage = mask;
-    cur.style.opacity = String(fade);
+    cur.style.opacity = '1';
     place(cur, { ...box, y: box.y - bob }, transform);
     cur.dataset.pose = s.pose;
   }
-  if (prev) {
-    if (s.prevPose && fade < 1) {
-      const prevAsset = poseAsset(spec, s.prevPose);
-      if (prev.getAttribute('src') !== prevAsset.file) prev.src = prevAsset.file;
-      const prevSize = sizeFor(spec, s.prevPose, vh);
-      place(prev, { x: s.pos.x - prevSize.w / 2, y: s.pos.y - prevSize.h / 2 - bob, w: prevSize.w, h: prevSize.h }, `${s.dir !== prevAsset.faces ? 'scaleX(-1)' : ''}`);
-      prev.style.opacity = String(1 - fade);
-    } else {
-      hide(prev);
-    }
-  }
+  if (prev) hide(prev);
   if (els.front) {
     if (s.phase === 'hold' && fade >= 1) {
       if (els.front.getAttribute('src') !== asset.file) els.front.src = asset.file;

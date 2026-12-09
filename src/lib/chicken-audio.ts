@@ -37,7 +37,25 @@ export const SCREAM_TUNING: Record<string, { weight: number; rateMul: number }> 
   dramatic: { weight: 0.5, rateMul: 1.22 },
 };
 
-const SCREAM_VOLUMES = new Map(SCREAMS.map((def) => [def.key, def.volume]));
+export type ToyKind = 'squeak' | 'honk' | 'wail';
+
+export const TOYS: (SoundDef & { kind: ToyKind })[] = [
+  { key: 'rubber-squeak-1', file: 'rubber-squeak-1.mp3', volume: 0.8, kind: 'squeak' },
+  { key: 'rubber-squeak-2', file: 'rubber-squeak-2.mp3', volume: 0.8, kind: 'squeak' },
+  { key: 'rubber-squeak-3', file: 'rubber-squeak-3.mp3', volume: 0.7, kind: 'squeak' },
+  { key: 'rubber-squeak-4', file: 'rubber-squeak-4.mp3', volume: 0.7, kind: 'squeak' },
+  { key: 'rubber-squeak-6', file: 'rubber-squeak-6.mp3', volume: 0.7, kind: 'squeak' },
+  { key: 'rubber-honk-1', file: 'rubber-honk-1.mp3', volume: 0.8, kind: 'honk' },
+  { key: 'rubber-honk-2', file: 'rubber-honk-2.mp3', volume: 0.8, kind: 'honk' },
+  { key: 'rubber-honk-3', file: 'rubber-honk-3.mp3', volume: 0.8, kind: 'honk' },
+  { key: 'rubber-honk-4', file: 'rubber-honk-4.mp3', volume: 0.8, kind: 'honk' },
+  { key: 'rubber-wail-1', file: 'rubber-wail-1.mp3', volume: 0.8, kind: 'wail' },
+  { key: 'rubber-wail-2', file: 'rubber-wail-2.mp3', volume: 0.75, kind: 'wail' },
+  { key: 'rubber-wail-3', file: 'rubber-wail-3.mp3', volume: 0.75, kind: 'wail' },
+];
+export const TOY_HONK_CHANCE = 0.3;
+
+const SCREAM_VOLUMES = new Map([...SCREAMS, ...TOYS].map((def) => [def.key, def.volume]));
 const SCREAM_FADE_OUT_MS = 28;
 
 export type CreatureSoundKey = 'meow' | 'hiss' | 'growl' | 'roar' | 'rumble' | 'snake' | 'bark' | 'creak' | 'chop' | 'swordpull' | 'slash' | 'jeff' | 'monkey';
@@ -414,6 +432,8 @@ class ChickenAudio {
   private screams = new Map<string, Howl>();
   private risers = new Map<string, Howl>();
   private hawks = new Map<string, Howl>();
+  private toys = new Map<string, Howl>();
+  private lastToyKey: string | null = null;
   private hawkIndex = 0;
   private creatures = new Map<CreatureSoundKey, Howl>();
   private lastHawkAt = 0;
@@ -421,7 +441,7 @@ class ChickenAudio {
   private progress: LoadProgress = {
     loaded: 0,
     failed: 0,
-    total: SCREAMS.length + RISERS.length + HAWKS.length,
+    total: SCREAMS.length + RISERS.length + HAWKS.length + TOYS.length,
     done: false,
   };
   private initialized = false;
@@ -456,6 +476,28 @@ class ChickenAudio {
         this.settle(howl !== null);
       });
     }
+    for (const def of TOYS) {
+      loadWithFallback(def, (howl) => {
+        if (howl) this.toys.set(def.key, howl);
+        this.settle(howl !== null);
+      });
+    }
+  }
+
+  playToy(kind: ToyKind, rate: number): ScreamResult | null {
+    this.resumeContext();
+    const pool = TOYS.filter((def) => def.kind === kind && this.toys.has(def.key) && def.key !== this.lastToyKey);
+    const def = pool[Math.floor(Math.random() * pool.length)];
+    const howl = def ? this.toys.get(def.key) : undefined;
+    if (!def || !howl) return null;
+    this.lastToyKey = def.key;
+    this.lastScreamAt = Date.now();
+    this.fadeOutLastScream();
+    const id = howl.play();
+    howl.volume(def.volume, id);
+    howl.rate(rate, id);
+    this.lastPlay = { key: def.key, howl, id };
+    return { key: def.key, rate };
   }
 
   private settle(loaded: boolean): void {

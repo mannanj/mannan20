@@ -44,3 +44,26 @@ into single-click variants, mono 44.1 kHz, loudness-normalized to -16 LUFS, 40 m
 | `hawk-scream-full.mp3` | 2.50–14.60s (all three calls, no voice) |
 
 Not yet uploaded to R2 or wired into `src/lib/chicken-audio.ts`; that happens with the hawk build (Task 305).
+
+## Rubber squeeze toy (Task 330)
+
+Real rubber-chicken toy recordings, mixed in with the real-chicken screams: about 80% of squeezes below 400 points, 70% in Frenzy, 65% while a combo multiplier of x2 or more is alive (v3), 60% on the Moon, 30% otherwise (`src/components/game/chicken-sound-mix.ts`). Long wails play on combo tier-ups and frantic squeezes. Toy sounds keep their natural pitch (no per-tier deepening); in v3 they rise with the combo like the screams.
+
+All are Freesound CC0 (license confirmed on each page 2026-12-08), taken from the public HQ preview MP3s and sliced at the silences into single squeezes: mono 44.1 kHz, 10 ms lead-in, 5 ms fade-in, 40 ms fade-out, peak-normalized to -3 dBFS, LAME VBR `-q:a 5`.
+
+| File | Source | Range (s) |
+|---|---|---|
+| rubber-squeak-1.mp3 | [Freesound #330278](https://freesound.org/people/Adam_N/sounds/330278/) by Adam_N, "all the sounds" studio take | 1.12–1.60 |
+| rubber-squeak-2.mp3 | Freesound #330278 | 7.01–7.49 |
+| rubber-squeak-3.mp3 | [Freesound #628157](https://freesound.org/people/Steve.Rufus/sounds/628157/) by Steve.Rufus | 0.88–1.39 |
+| rubber-squeak-4.mp3 | [Freesound #563396](https://freesound.org/people/aneolus/sounds/563396/) by aneolus | 41.46–41.89 |
+| rubber-squeak-6.mp3 | Freesound #563396 | 13.74–14.20 |
+| rubber-honk-1.mp3 | Freesound #563396 | 5.72–6.82 |
+| rubber-honk-2.mp3 | Freesound #563396 | 17.08–18.30 |
+| rubber-honk-3.mp3 | Freesound #330278 | 34.32–35.18 |
+| rubber-honk-4.mp3 | Freesound #330278 | 40.86–41.61 |
+| rubber-wail-1.mp3 | Freesound #330278 | 58.02–60.71 |
+| rubber-wail-2.mp3 | [Freesound #738610](https://freesound.org/people/ideaph/sounds/738610/) by ideaph, Japanese squeaky rubber chicken | 5.51–8.68 |
+| rubber-wail-3.mp3 | Freesound #738610 | 0.00–3.10 |
+
+Rejected: Freesound #468443 (a dog squeak toy, too quiet), Freesound #486956 (quiet), the wjoojoo pack (CC-BY, not CC0). Uploaded to R2 `portfolio-files/sounds/chicken/` on 2026-12-08.

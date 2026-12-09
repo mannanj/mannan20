@@ -163,7 +163,6 @@ const MIN_HIT_PX = 44;
 const MIN_TALON_HIT_PX = 56;
 const HIT_SPLIT_GAP = 1;
 const TALON_HIT_FRAC = 0.9;
-const XFADE_MS = 140;
 const DRIFT_SPEED = 0.03;
 const WINGBEAT_MS = 170;
 const MAX_BANK_DEG = 32;
@@ -847,23 +846,10 @@ function placeFlight(s: BirdState, els: BirdEls, ts: number, name: FrameName, cx
   const prev = els.flightPrev;
   if (!cur || !s.kind) return;
   const was = cur.dataset.frame as FrameName | undefined;
-  if (was !== name) {
-    if (prev && was && cur.style.visibility === 'visible') {
-      prev.dataset.frame = was;
-      setSprite(prev, frame(s.kind, was).file);
-      s.swapAt = ts;
-    }
-    setFrame(cur, s.kind, name);
-  }
-  const t = s.swapAt ? clamp((ts - s.swapAt) / XFADE_MS, 0, 1) : 1;
+  if (was !== name) setFrame(cur, s.kind, name);
   placeSprite(cur, s.kind, spanRect(frame(s.kind, name), cx, cy, span), extra);
-  show(cur, opacity > 0, opacity * t);
-  if (!prev) return;
-  const old = prev.dataset.frame as FrameName | undefined;
-  if (t < 1 && old && opacity > 0) {
-    placeSprite(prev, s.kind, spanRect(frame(s.kind, old), cx, cy, span), extra);
-    show(prev, true, opacity * (1 - t));
-  } else show(prev, false);
+  show(cur, opacity > 0, opacity);
+  if (prev) show(prev, false);
 }
 
 function hitSquare(target: Rect, mark: { x: number; y: number }, size: number): Rect {

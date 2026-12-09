@@ -406,6 +406,7 @@ import { VersionPicker } from './version-picker';
 import { boardForVersion, LATEST_GAME_VERSION, type GameVersion } from '@/lib/game-variant';
 import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT, COMBO_TIERS, CRIT_FACTOR, newCombo, registerHit, type ComboHit } from './chicken-combo';
 import { ComboHud, type ComboHudHandle } from './combo-hud';
+import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
 import type { MonologueChoice } from './chicken-monologue';
 import { InventoryBag, InventoryProvider, isGameItemId, useInventory, type GameItemId, type InventoryItem } from '@/components/inventory';
 import {
@@ -1673,7 +1674,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const chainCanvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature, chime, bonk } = useChickenSounds();
+  const { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature, chime, bonk, playToy } = useChickenSounds();
 
   const recordPlay = useCallback((event: SoundEvent) => {
     const log = playsRef.current;
@@ -2480,6 +2481,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
     const chicken = chickenElRef.current;
     if (!rubber || !chicken) return;
     franticUntilRef.current = performance.now() + FRANTIC_DURATION_MS;
+    playToy('wail', 1);
     if (squashTimerRef.current) clearTimeout(squashTimerRef.current);
     if (squashAttrTimerRef.current) clearTimeout(squashAttrTimerRef.current);
     if (franticTimerRef.current) clearInterval(franticTimerRef.current);
@@ -2507,7 +2509,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
     };
     step();
     franticTimerRef.current = setInterval(step, FRANTIC_STEP_MS);
-  }, []);
+  }, [playToy]);
 
   const applySquash = useCallback(
     (e?: ReactMouseEvent<HTMLDivElement>) => {
@@ -3686,12 +3688,13 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       }
       if (h.tierUp) {
         chime(COMBO_TIERS.indexOf(h.tierUp) * TIER_CHIME_STEPS);
+        playToy('wail', 1);
         shakeStage(TIER_SHAKE_PX);
       }
       if (streakTimerRef.current) clearTimeout(streakTimerRef.current);
       streakTimerRef.current = setTimeout(loseStreak, h.windowMs);
     },
-    [chime, shakeStage, loseStreak]
+    [chime, shakeStage, loseStreak, playToy]
   );
 
   const missStage = useCallback(
@@ -3807,7 +3810,9 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         const rate =
           TIERS[newTier].screamRate * (1 - SCREAM_JITTER / 2 + Math.random() * SCREAM_JITTER);
         const hawkCall = screamOverrideRef.current === 'hawk';
-        const played = silent ? null : hawkCall ? playHawk() : playScream(streakHit ? rate * comboPitch(streakHit.count) : rate);
+        const pitch = streakHit ? comboPitch(streakHit.count) : 1;
+        const toyTurn = !hawkCall && Math.random() < toyChance({ score: shown, stage: stageRef.current, comboMult: streakMult, frenzy: frenzyOn });
+        const played = silent ? null : hawkCall ? playHawk() : toyTurn ? playToy(pickToyKind(Math.random()), toyRate(pitch, Math.random())) : playScream(rate * pitch);
         if (played) {
           recordPlay({ type: hawkCall ? 'hawk' : 'scream', key: played.key, rate: played.rate, at: Date.now() });
         }
@@ -3834,7 +3839,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         setCountdown(ceremony.value);
       }
     },
-    [playPowerUp, playScream, playHawk, recordPlay, spawnShards, spawnFeathers, applySquash, enterStage, checkOrbSchedule, restoreBirdSnapshot, showStreakHit, comboOn]
+    [playPowerUp, playScream, playHawk, recordPlay, spawnShards, spawnFeathers, applySquash, enterStage, checkOrbSchedule, restoreBirdSnapshot, showStreakHit, comboOn, playToy]
   );
 
   useEffect(() => {
