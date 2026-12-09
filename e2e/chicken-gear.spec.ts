@@ -42,7 +42,7 @@ test('a pickup goes to the bag, and using a gun hands it to a pet that fires on 
   await expect.poll(() => scoreOf(page), { timeout: 8000 }).toBeGreaterThan(before + 10);
 });
 
-test('one gun can arm every pet, the menu shows each multiplier, and guns never cool down', async ({ page }) => {
+test('a gun arms one pet at a time, the menu shows each multiplier, and guns never cool down', async ({ page }) => {
   test.setTimeout(60_000);
   await openGame(page);
   for (const id of ['jev', 'monkey', 'thunder-gun', 'ray-gun', 'cannon']) await bridge(page, 'grantItem', id);
@@ -52,7 +52,10 @@ test('one gun can arm every pet, the menu shows each multiplier, and guns never 
     await expect(page.getByTestId(`jev-gun-${gun}`)).toContainText(multBadge(GEAR_MULT[gun]));
   }
   await page.getByTestId('jev-gun-thunder-gun').click();
+  await expect(page.getByTestId('jev-gun-toggle')).toContainText(multBadge(GEAR_MULT['thunder-gun']));
   await arm(page, 'monkey', 'thunder-gun');
+  await expect(page.getByTestId('jev-gun-toggle')).not.toContainText(multBadge(GEAR_MULT['thunder-gun']));
+  await arm(page, 'jev', 'ray-gun');
   await page.screenshot({ path: 'test-results/pets-thunder.png' });
   const start = await scoreOf(page);
   await page.waitForTimeout(20_000);
@@ -60,7 +63,8 @@ test('one gun can arm every pet, the menu shows each multiplier, and guns never 
   await page.waitForTimeout(3000);
   expect(mid).toBeGreaterThan(start);
   expect(await scoreOf(page)).toBeGreaterThan(mid);
-  await expect(page.getByTestId('jev-gun-toggle')).toContainText(multBadge(GEAR_MULT['thunder-gun']));
+  await expect(page.getByTestId('monkey-gun-toggle')).toContainText(multBadge(GEAR_MULT['thunder-gun']));
+  await expect(page.getByTestId('jev-gun-toggle')).toContainText(multBadge(GEAR_MULT['ray-gun']));
 });
 
 test('freeze shots from a pet slow the chicken, lock it in ice, and it breaks out', async ({ page }) => {

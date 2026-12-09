@@ -1,10 +1,10 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { APPROACH_MS, BOARDING_MS, DRIFT_MS, EXPLODE_MS, LIFTOFF_HOLD_MS, LIFTOFF_RISE_MS } from '../src/components/game/escape-sequence';
 import { COSMOS_FORCE_SCORE, COSMOS_START_SCORE, ESCAPE_STAGES, JUPITER_SCORE } from '../src/components/game/escape-stages';
-import { ERA_REGISTRY, ORB_GAP_MIN_MS, ORB_REGISTRY, PACE_CURVE, SCHEDULE_TICK_MS, paceTarget, pickOrbKind, unlockedKinds, type SchedulerContext } from '../src/components/game/chicken-pacing';
+import { ERA_REGISTRY, FRENZY_CAP_MS, FRENZY_DURATION_MS, ORB_GAP_MIN_MS, ORB_REGISTRY, PACE_CURVE, SCHEDULE_TICK_MS, paceTarget, pickOrbKind, unlockedKinds, type SchedulerContext } from '../src/components/game/chicken-pacing';
 import { chickenOutline, insideChicken, OUTLINE_SAMPLES, type OutlinePattern } from '../src/components/game/chicken-outline';
 import { FIRE_FLAMING_SCORE, FIRE_FULL_SCORE, LIGHTNING_BLACK_SCORE, LIGHTNING_RED_SCORE } from '../src/components/game/chicken-fire';
-import { CLONE_DOM_LIMIT, CURSOR_HAND_HOT_X, CURSOR_HAND_HOT_Y, CURSOR_HIT_PAD, CURSOR_RING_INNER_RADIUS, CURSOR_RING_OUTER_RADIUS, CURSOR_X3_OFFSET, CURSOR_X5_OFFSET, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
+import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_MS, CURSOR_HAND_HOT_X, MULTIPLY_BLINK_BEFORE_END_MS, MULTIPLY_VANISH_SPREAD_MS, CURSOR_HAND_HOT_Y, CURSOR_HIT_PAD, CURSOR_RING_INNER_RADIUS, CURSOR_RING_OUTER_RADIUS, CURSOR_X3_OFFSET, CURSOR_X5_OFFSET, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
 import { GAME_TUNING, scaledClicks } from '../src/components/game/game-tuning';
 import { MARTIAN_CLICKS_GOAL } from '../src/components/game/martians';
 
@@ -122,7 +122,7 @@ const SHOT_DIR = process.env.ORB_SHOT_DIR;
 const X5_ARM = CURSOR_X5_OFFSET;
 const X3_SPREAD = CURSOR_X3_OFFSET;
 const HAND_HOT = { x: CURSOR_HAND_HOT_X, y: CURSOR_HAND_HOT_Y };
-const BUFF_MS = 30_000;
+const BUFF_MS = CURSOR_BUFF_MS;
 const EXTEND_PER_CLICK_MS = 50;
 const EXTEND_CLICKS = 10;
 const MULTIPLY_CAP = MAX_CHICKENS_ON_SCREEN;
@@ -203,17 +203,17 @@ test.describe('chicken game v2 ability orbs', () => {
     await expect(page.getByTestId('chicken-clone')).toHaveCount(CLONE_DOM_LIMIT);
   });
 
-  test('clones blink near 10s then vanish into black holes leaving feathers', async ({ page }) => {
+  test('clones blink before they vanish into black holes leaving feathers', async ({ page }) => {
     await gotoGame(page, '?variant=2');
     await collect(page, 'multiply');
     expect((await snap(page)).clonesBlinking).toBe(0);
-    await page.evaluate(() => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(10_200));
+    await page.evaluate((m) => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(m), (MULTIPLY_DURATIONS_MS.multiply ?? 0) - MULTIPLY_BLINK_BEFORE_END_MS + 200);
     await page.waitForTimeout(120);
     const mid = await snap(page);
     expect(mid.clones).toBe(2);
     expect(mid.clonesBlinking).toBe(2);
     await expect(page.locator('[data-testid="chicken-clone"].chicken-clone-blink')).toHaveCount(2);
-    await page.evaluate(() => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(5000));
+    await page.evaluate((m) => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(m), MULTIPLY_BLINK_BEFORE_END_MS + MULTIPLY_VANISH_SPREAD_MS + 1000);
     await page.waitForTimeout(120);
     const end = await snap(page);
     expect(end.clones).toBe(0);
@@ -285,7 +285,7 @@ test.describe('chicken game v2 ability orbs', () => {
       expect(side).toBeLessThan(X3_SPREAD * Math.sqrt(3) + 4);
     }
     if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-x3-triangle.png` });
-    await page.evaluate(() => (window as unknown as { __chicken: { fastForward: (ms: number) => void } }).__chicken.fastForward(31_000));
+    await page.evaluate((m) => (window as unknown as { __chicken: { fastForward: (ms: number) => void } }).__chicken.fastForward(m), BUFF_MS + 1000);
     await page.waitForTimeout(100);
     await collect(page, 'cursor5');
     const x = await offsets();
@@ -316,7 +316,7 @@ test.describe('chicken game v2 ability orbs', () => {
     expect(X3_SPREAD).toBeGreaterThan(0);
   });
 
-  test('buffs last 30s and every chicken click extends them by 0.05s', async ({ page }) => {
+  test('buffs last their full time and every chicken click extends them by 0.05s', async ({ page }) => {
     await gotoGame(page, '?variant=2');
     await collect(page, 'cursor5');
     const first = (await snap(page)).cursorBuffMs.x5;
@@ -325,7 +325,7 @@ test.describe('chicken game v2 ability orbs', () => {
     const extended = (await snap(page)).cursorBuffMs.x5;
     expect(extended - first).toBeGreaterThan(EXTEND_CLICKS * EXTEND_PER_CLICK_MS - 300);
     expect(extended - first).toBeLessThan(EXTEND_CLICKS * EXTEND_PER_CLICK_MS + 100);
-    await page.evaluate(() => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(29_000));
+    await page.evaluate((m) => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(m), BUFF_MS - 1000);
     expect((await snap(page)).cursorBuffMs.x5).toBeGreaterThan(0);
     await page.evaluate(() => (window as unknown as { __chicken: OrbBridge }).__chicken.fastForward(3000));
     await page.waitForTimeout(120);
@@ -1581,14 +1581,14 @@ test.describe('chicken game v2 pacing and catch-up', () => {
     await paceBridge(page, (b) => b.forceOrb('frenzy'));
     await paceBridge(page, (b) => b.collectOrb('frenzy'));
     let s = await paceState(page);
-    expect(s.frenzyMs).toBeGreaterThan(19_000);
-    expect(s.frenzyMs).toBeLessThanOrEqual(20_000);
+    expect(s.frenzyMs).toBeGreaterThan(FRENZY_DURATION_MS - 1000);
+    expect(s.frenzyMs).toBeLessThanOrEqual(FRENZY_DURATION_MS);
     const before = s.score;
     await paceBridge(page, (b) => b.boost(1));
     s = await paceState(page);
     const frenzyFactor = s.score - before;
     expect(frenzyFactor).toBeGreaterThan(1);
-    expect(s.frenzyMs).toBeGreaterThan(19_050);
+    expect(s.frenzyMs).toBeGreaterThan(FRENZY_DURATION_MS - 950);
     await paceBridge(page, (b) => b.selectSkin('hawk'));
     const mid = (await paceState(page)).score;
     await paceBridge(page, (b) => b.boost(4));
@@ -1599,14 +1599,14 @@ test.describe('chicken game v2 pacing and catch-up', () => {
       await paceBridge(page, (b) => b.collectOrb('frenzy'));
     }
     await paceBridge(page, (b) => b.boost(300));
-    expect((await paceState(page)).frenzyMs).toBeLessThanOrEqual(40_000);
+    expect((await paceState(page)).frenzyMs).toBeLessThanOrEqual(FRENZY_CAP_MS);
   });
 
   test('Frenzy ends after its duration', async ({ page }) => {
     await gotoGame(page, '?variant=2');
     await paceBridge(page, (b) => b.forceOrb('frenzy'));
     await paceBridge(page, (b) => b.collectOrb('frenzy'));
-    await paceBridge(page, (b) => b.fastForward(21_000));
+    await page.evaluate((ms) => (window as unknown as { __chicken: PaceBridge }).__chicken.fastForward(ms), FRENZY_DURATION_MS + 1000);
     const s0 = (await paceState(page)).score;
     await paceBridge(page, (b) => b.boost(1));
     expect((await paceState(page)).score - s0).toBe(1);
@@ -1758,7 +1758,7 @@ test.describe('chicken game v2 orbs: multiply tiers, chain lightning, golden egg
       const s = await v2State(page);
       expect(s.chickens).toBe(total);
       expect(s.spriteClones).toBe(0);
-      await v2(page, (b) => b.fastForward(16_000));
+      await page.evaluate((ms) => (window as unknown as { __chicken: PaceBridge }).__chicken.fastForward(ms), (MULTIPLY_DURATIONS_MS[kind] ?? 0) + MULTIPLY_VANISH_SPREAD_MS + 1000);
       await expect.poll(async () => (await v2State(page)).clones, { timeout: 3000 }).toBe(0);
     }
     await grab(page, 'multiply100');
@@ -1766,7 +1766,7 @@ test.describe('chicken game v2 orbs: multiply tiers, chain lightning, golden egg
     expect(s.chickens).toBe(100);
     expect(s.spriteClones).toBe(99 - CLONE_DOM_LIMIT);
     await expect(page.getByTestId('chicken-clone')).toHaveCount(CLONE_DOM_LIMIT);
-    expect(s.multiplyMs).toBeLessThanOrEqual(10_000);
+    expect(s.multiplyMs).toBeLessThanOrEqual(MULTIPLY_DURATIONS_MS.multiply100 ?? 0);
     await grab(page, 'multiply');
     s = await v2State(page);
     expect(s.chickens).toBe(MAX_CHICKENS_ON_SCREEN);
@@ -1795,13 +1795,13 @@ test.describe('chicken game v2 orbs: multiply tiers, chain lightning, golden egg
     expect((await v2State(page)).score).toBeGreaterThan(before);
   });
 
-  test('chain lightning arcs a primary click to nearby chickens, one hit each, for 15 s', async ({ page }) => {
+  test('chain lightning arcs a primary click to nearby chickens, one hit each, for its full time', async ({ page }) => {
     await gotoGame(page, '?variant=2&start=3000');
     await v2(page, (b) => b.placeChicken(640, 300));
     await grab(page, 'chain');
     let s = await v2State(page);
-    expect(s.chainMs).toBeGreaterThan(14_000);
-    expect(s.chainMs).toBeLessThanOrEqual(15_000);
+    expect(s.chainMs).toBeGreaterThan(CHAIN_DURATION_MS - 1000);
+    expect(s.chainMs).toBeLessThanOrEqual(CHAIN_DURATION_MS);
     await expect(page.getByTestId('chicken-chain')).toContainText('Chain Lightning');
     await grab(page, 'multiply5');
     await page.waitForTimeout(1500);
@@ -1812,7 +1812,7 @@ test.describe('chicken game v2 orbs: multiply tiers, chain lightning, golden egg
     expect(after.chainArcs).toBeGreaterThan(0);
     expect(after.chainArcs).toBeLessThanOrEqual(6);
     expect(after.score - before).toBeGreaterThanOrEqual(1 + after.chainArcs);
-    await v2(page, (b) => b.fastForward(16_000));
+    await page.evaluate((ms) => (window as unknown as { __chicken: PaceBridge }).__chicken.fastForward(ms), CHAIN_DURATION_MS + 1000);
     await page.waitForTimeout(400);
     expect((await v2State(page)).chainMs).toBe(0);
     await page.mouse.click(s.pos.x + 35, s.pos.y + 70);
