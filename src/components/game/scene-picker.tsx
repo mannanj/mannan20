@@ -15,6 +15,7 @@ const SCENE_DOTS: Record<string, string> = {
   'myth-1': '#d9c08a',
   'myth-2': '#a58bff',
   forest: '#5fd3c4',
+  antlion: '#d9a066',
   octopus: '#c27a4a',
 };
 

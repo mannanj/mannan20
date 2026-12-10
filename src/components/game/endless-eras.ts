@@ -12,6 +12,7 @@ export const FIRE_FORM_SCORE = 3500;
 export const REAL_CHICKEN_UNLOCK_SCORE = 27_000;
 export const GATE_KEY_ERA_ID = 'forest';
 export const OCTOPUS_ERA_ID = 'octopus';
+export const ANTLION_ERA_ID = 'antlion';
 export const ROTATION_FIRST_INDEX = 1;
 export const CREATURE_SPEED_PER_LAP = 0.2;
 export const CREATURE_DURATION_FLOOR = 0.6;
@@ -20,7 +21,7 @@ export const PHOENIX2_TALON_SCALE = 1.5;
 export const PHOENIX2_FIRE_SKY_MS = 60_000;
 export const MYSTERY_ORB: OrbKind = 'mystery';
 
-export type EndlessScene = 'fire-sky' | 'night-yard' | 'jungle' | 'temple' | 'temple-gate' | 'forest' | 'octopus';
+export type EndlessScene = 'fire-sky' | 'night-yard' | 'jungle' | 'temple' | 'temple-gate' | 'forest' | 'antlion' | 'octopus';
 
 export interface EraCreature {
   kind: CreatureKind;
@@ -103,9 +104,17 @@ export const ENDLESS_ERAS: EndlessEraDef[] = [
     ],
   },
   {
+    id: ANTLION_ERA_ID,
+    label: 'Antlion desert',
+    from: ENDLESS_FROM + ERA_SCORE_STEP * 6,
+    scene: 'antlion',
+    pool: ['eggs', 'frenzy', 'cursor5', 'aimbot', 'magnet', 'multiply10', 'giant'],
+    creatures: [],
+  },
+  {
     id: OCTOPUS_ERA_ID,
     label: 'Octopus planet',
-    from: ENDLESS_FROM + ERA_SCORE_STEP * 6,
+    from: ENDLESS_FROM + ERA_SCORE_STEP * 7,
     scene: 'octopus',
     pool: ['eggs', 'frenzy', 'chain', 'multiply25', 'cursor5', 'aimbot', 'magnet', 'giant'],
     creatures: [],
@@ -230,7 +239,7 @@ export function shiftEraTime(clock: EraClock, ms: number): void {
   clock.fireSkyUntilMs -= ms;
 }
 
-const STAGE_COVERING_SCENES: EndlessScene[] = ['night-yard', 'temple', 'temple-gate', 'forest', 'octopus'];
+const STAGE_COVERING_SCENES: EndlessScene[] = ['night-yard', 'temple', 'temple-gate', 'forest', 'antlion', 'octopus'];
 
 export function sceneCoversStage(scene: EndlessScene | null): boolean {
   return scene !== null && STAGE_COVERING_SCENES.includes(scene);

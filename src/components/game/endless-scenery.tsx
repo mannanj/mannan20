@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from 'react';
 import type { EndlessScene } from './endless-eras';
 import type { OctoMoment } from './octopus-reveal';
 import { OctopusWorld } from './octopus-world';
+import { AntlionDesert, type TrapView } from './antlion-desert';
 
 const STARS = [
   [6, 8],
@@ -27,25 +28,33 @@ const FOREST_BG = '/game/scenes/forest.webp';
 const JUNGLE_BG = '/game/scenes/jungle.webp';
 const OCTOPUS_LINGER_MS = 5000;
 
+function useLinger(on: boolean): boolean {
+  const [mounted, setMounted] = useState(on);
+  useEffect(() => {
+    if (on) {
+      setMounted(true);
+      return;
+    }
+    const id = window.setTimeout(() => setMounted(false), OCTOPUS_LINGER_MS);
+    return () => window.clearTimeout(id);
+  }, [on]);
+  return mounted;
+}
+
 interface EndlessSceneryProps {
   scene: EndlessScene | null;
   groundFrac: number;
   farness: () => number;
   onMoment: (moment: OctoMoment) => void;
+  trap: () => TrapView | null;
 }
 
-export const EndlessScenery = memo(function EndlessScenery({ scene, groundFrac, farness, onMoment }: EndlessSceneryProps) {
+export const EndlessScenery = memo(function EndlessScenery({ scene, groundFrac, farness, onMoment, trap }: EndlessSceneryProps) {
   const groundTop = `${groundFrac * 100}%`;
   const octopus = scene === 'octopus';
-  const [octoMounted, setOctoMounted] = useState(octopus);
-  useEffect(() => {
-    if (octopus) {
-      setOctoMounted(true);
-      return;
-    }
-    const id = window.setTimeout(() => setOctoMounted(false), OCTOPUS_LINGER_MS);
-    return () => window.clearTimeout(id);
-  }, [octopus]);
+  const octoMounted = useLinger(octopus);
+  const desert = scene === 'antlion';
+  const desertMounted = useLinger(desert);
   return (
     <div data-testid="endless-scene" data-scene={scene ?? 'none'} className="pointer-events-none absolute inset-0 z-[2]">
       <div
@@ -110,6 +119,11 @@ export const EndlessScenery = memo(function EndlessScenery({ scene, groundFrac, 
           style={{ top: groundTop }}
         />
       </div>
+      {desertMounted && (
+        <div data-testid="antlion-scene" className={`absolute inset-0 transition-opacity duration-[5000ms] ${desert ? 'opacity-100' : 'opacity-0'}`}>
+          <AntlionDesert groundFrac={groundFrac} trap={trap} />
+        </div>
+      )}
       {octoMounted && (
         <div data-testid="octopus-scene" className={`absolute inset-0 transition-opacity duration-[5000ms] ${octopus ? 'opacity-100' : 'opacity-0'}`}>
           <OctopusWorld groundFrac={groundFrac} farness={farness} onMoment={onMoment} />

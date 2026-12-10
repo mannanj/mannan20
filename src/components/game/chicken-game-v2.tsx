@@ -369,7 +369,9 @@ import {
   segmentHitsRect,
   wobbleOffset,
 } from './sword';
-import { LATER_SWORD_TREE_CHANCE, OCTOPUS_ERA_ID, TREES_PER_FOREST } from './endless-eras';
+import { ANTLION_ERA_ID, LATER_SWORD_TREE_CHANCE, OCTOPUS_ERA_ID, TREES_PER_FOREST } from './endless-eras';
+import { FIRST_FALL_AT_MS, GRAB_MS, PIT_COPY, SECOND_FALL_AT_MS, SECOND_FALL_CHANCE, createPitTrap, startTrap, stepTrap, trapActive, trapHit } from './antlion-pit';
+import type { TrapView } from './antlion-desert';
 import { DROP_BEHIND_BONUS, ENDLESS_ERAS, GATE_KEY_ERA_ID, PHOENIX2_TALON_SCALE, REAL_CHICKEN_UNLOCK_SCORE, eraIndexById, ENDLESS_FROM, ERA_MAX_MS, ERA_OVERRUN_MS, ERA_TRANSITION_MS, createEraClock, creatureDurationScale, currentEra, dropScaleForLap, dueCreature, enterEraStep, finishesLap, eraScene, lapStartScore, nextEraStep, poolForLap, sceneCoversStage, shiftEraTime, stepForIndex, type EndlessEraDef, type EndlessScene } from './endless-eras';
 import { EndlessScenery } from './endless-scenery';
 import { GAME_TUNING, type GameTuning } from './game-tuning';
@@ -1108,6 +1110,12 @@ const LOD_KEY_TIERS = 8;
 const STARE_ERA_MS = 2200;
 const STARE_ERA_DELAY_MS = 1500;
 const STARE_REVEAL_MS = 3200;
+const STARE_PIT_MS = 1800;
+const PIT_EDGE_FRAC = 0.16;
+const PIT_BOTTOM_FRAC = 0.72;
+const PIT_ESCAPE_PUSH = 14;
+const WORMHOLE_SWAP_MS = 650;
+const WORMHOLE_DONE_MS = 1500;
 
 export function onUseItem(itemId: string): UseResult | void {
   if (!isFeatherSkinItem(itemId)) return creatureItemHandler?.(itemId);
@@ -1451,6 +1459,19 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
     setLapUi(clock.lap);
     if (era.id !== OCTOPUS_ERA_ID) stareAtCamera(STARE_ERA_MS, STARE_ERA_DELAY_MS);
   }, [tuning.eraCreatures, stareAtCamera]);
+  const pitRef = useRef(createPitTrap());
+  const pitHoldRef = useRef<{ x: number; y: number } | null>(null);
+  const pitPlanRef = useRef({ step: -1, falls: 0, second: false });
+  const [pitStruggle, setPitStruggle] = useState(false);
+  const pitStruggleRef = useRef(false);
+  const [wormholeKey, setWormholeKey] = useState(0);
+  const scenesPlayedRef = useRef(scenesPlayed);
+  scenesPlayedRef.current = scenesPlayed;
+  const takenRef = useRef<() => void>(() => {});
+  const trapView = useCallback((): TrapView | null => {
+    const t = pitRef.current;
+    return t.phase === 'idle' ? null : { phase: t.phase, pit: t.pit, rim: t.rim, progress: t.progress, avalancheAt: t.avalancheAt, side: t.side };
+  }, []);
   const chickenFarness = useCallback(() => (DEPTH_NEAR_SCALE - depthScale(depthRef.current.z)) / (DEPTH_NEAR_SCALE - DEPTH_FAR_SCALE), []);
   const onOctoMoment = useCallback((moment: OctoMoment) => stareAtCamera(moment === 'reveal' ? STARE_REVEAL_MS : STARE_ERA_MS), [stareAtCamera]);
   const shieldRef = useRef(0);
@@ -3214,7 +3235,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         splitChick(m, ts);
         award(m.x, m.y);
       }
-      if (!rootSplitRef.current && !creatureHoldRef.current && holdRef.current === null) {
+      if (!rootSplitRef.current && !creatureHoldRef.current && !pitHoldRef.current && holdRef.current === null) {
         const p = physicsRef.current;
         const rx = p.x - SWORD_HIT_PAD;
         const ry = p.y - SWORD_HIT_PAD;
@@ -3778,6 +3799,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       const plain = source !== undefined;
       const bird = birdRef.current;
       if (!plain && isGripping(bird.phase)) return;
+      if (!plain) trapHit(pitRef.current);
       let award = 1;
       const hyper = hyperRef.current;
       const tp = teleportRef.current;
@@ -4299,6 +4321,20 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   );
 
   gateKeyRef.current = () => forceEra(GATE_KEY_ERA_ID);
+  takenRef.current = () => {
+    setWormholeKey((k) => k + 1);
+    window.setTimeout(() => {
+      const options = ENDLESS_ERAS.filter((e) => e.id !== ANTLION_ERA_ID && scenesPlayedRef.current.has(e.id)).map((e) => e.id);
+      const dest = options.length > 0 ? options[Math.floor(Math.random() * options.length)] : GATE_KEY_ERA_ID;
+      pitRef.current.phase = 'idle';
+      pitHoldRef.current = null;
+      const p = physicsRef.current;
+      p.x = window.innerWidth / 2 - CHICKEN_W / 2;
+      p.y = window.innerHeight * 0.3;
+      forceEra(dest);
+    }, WORMHOLE_SWAP_MS);
+    window.setTimeout(() => setWormholeKey(0), WORMHOLE_DONE_MS);
+  };
 
   const forceCreature = useCallback((kind: string): boolean => {
     const known = CREATURE_ORDER.find((k) => k === kind);
@@ -4761,6 +4797,45 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       if (ct.drop) grantItem(ct.drop.id, { x: ct.drop.x, y: ct.drop.y });
       if (ct.chips > 0 && ct.hold) spawnShards(ct.hold.x, ct.hold.y, ct.chips, CHIP_COLORS[ct.chips % CHIP_COLORS.length]);
       creatureHoldRef.current = ct.hold;
+      const pit = pitRef.current;
+      const eraNow = currentEra(clock);
+      if (eraNow?.id === ANTLION_ERA_ID) {
+        const plan = pitPlanRef.current;
+        if (plan.step !== clock.step) {
+          plan.step = clock.step;
+          plan.falls = 0;
+          plan.second = Math.random() < SECOND_FALL_CHANCE;
+        }
+        const inEra = playMsRef.current - clock.enteredAtMs;
+        const due = plan.falls === 0 ? inEra >= FIRST_FALL_AT_MS : plan.falls === 1 && plan.second && inEra >= SECOND_FALL_AT_MS;
+        const free = !trapActive(pit) && !ct.hold && !isBirdBusy(bird) && modeRef.current === 'flying' && holdRef.current === null && !rootSplitRef.current;
+        if (due && free) {
+          plan.falls += 1;
+          const groundY = groundYFor(vh);
+          const cx = p.x + CHICKEN_W / 2;
+          startTrap(pit, ts, { x: cx, y: p.y + CHICKEN_H / 2 }, { x: Math.max(vw * PIT_EDGE_FRAC, Math.min(vw * (1 - PIT_EDGE_FRAC), cx)), y: groundY + (vh - groundY) * PIT_BOTTOM_FRAC }, plan.falls === 2);
+          stareAtCamera(STARE_PIT_MS);
+        }
+      }
+      const pitTick = stepTrap(pit, ts, Math.random);
+      pitHoldRef.current = pitTick.hold;
+      const struggling = pit.phase === 'struggle';
+      if (struggling !== pitStruggleRef.current) {
+        pitStruggleRef.current = struggling;
+        setPitStruggle(struggling);
+      }
+      const buried = pit.phase === 'grab' || pit.phase === 'gone';
+      const rubber = rubberElRef.current;
+      if (rubber && (rubber.dataset.buried === '1') !== buried) {
+        rubber.dataset.buried = buried ? '1' : '0';
+        rubber.style.transition = `opacity ${GRAB_MS}ms ease-in`;
+        rubber.style.opacity = buried ? '0' : '';
+      }
+      if (pitTick.escaped) {
+        modeRef.current = 'flying';
+        push.y -= PIT_ESCAPE_PUSH;
+      }
+      if (pitTick.taken) takenRef.current();
       if (ct.done) syncCreatureUi(null, false);
       if (ts < magnetUntilRef.current && m.x >= 0 && flying && !ct.hold) {
         const dx = m.x - (p.x + CHICKEN_W / 2);
@@ -5064,7 +5139,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
           p.vy = out.dy / Math.max(dtMs, 1);
           p.rotation = out.rotation;
           p.rv = 0;
-          const holdPt = creatureHoldRef.current;
+          const holdPt = creatureHoldRef.current ?? pitHoldRef.current;
           if (holdPt) {
             p.x = holdPt.x - CHICKEN_W / 2 + Math.sin(ts / HOLD_FLAP_MS) * HOLD_FLAP_PX;
             p.y = holdPt.y - CHICKEN_H / 2;
@@ -5532,7 +5607,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         p.bank = 0;
         modeRef.current = 'flying';
       }
-      const creatureHold = creatureHoldRef.current;
+      const creatureHold = creatureHoldRef.current ?? pitHoldRef.current;
       if (creatureHold) {
         p.x = creatureHold.x - CHICKEN_W / 2 + Math.sin(ts / HOLD_FLAP_MS) * HOLD_FLAP_PX;
         p.y = creatureHold.y - CHICKEN_H / 2;
@@ -6018,7 +6093,13 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       </div>
       <SpaceGate gate={gate} count={gateCount} onSkip={() => resumeFromGate(true)} onStart={startGateCountdown} />
       {space3dOn && <SpaceFlight3D progressRef={flightProgressRef} leaving={stage === 'moon' || isSpaceStage(stage)} />}
-      <EndlessScenery scene={sceneUi} groundFrac={GROUND_FRAC} farness={chickenFarness} onMoment={onOctoMoment} />
+      <EndlessScenery scene={sceneUi} groundFrac={GROUND_FRAC} farness={chickenFarness} onMoment={onOctoMoment} trap={trapView} />
+      {wormholeKey > 0 && <div key={wormholeKey} data-testid="wormhole-flash" className="pointer-events-none fixed inset-0 z-[70] animate-[wormholeFlash_1500ms_ease-in-out_forwards] bg-[repeating-conic-gradient(from_0deg,#1b0638_0deg,#5b2bd1_12deg,#13e0d0_20deg,#1b0638_30deg)] [mask-image:radial-gradient(circle,black_0%,black_55%,transparent_75%)]" />}
+      {pitStruggle && (
+        <div data-testid="pit-hint" data-hud="" className={`pointer-events-none fixed bottom-[230px] left-1/2 -translate-x-1/2 ${HUD_LAYER} rounded-full bg-black/55 px-4 py-1.5 text-base font-bold text-[#ffe2a8] animate-pulse`}>
+          {PIT_COPY.climb}
+        </div>
+      )}
       <canvas ref={canvasRef} data-testid="chicken-swarm-canvas" className="absolute inset-0 z-[3] pointer-events-none" />
       <canvas ref={chainCanvasRef} data-testid="chicken-chain-canvas" className="pointer-events-none absolute inset-0 z-[25]" />
       <MartianLayer

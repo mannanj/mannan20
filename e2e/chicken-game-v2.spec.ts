@@ -2293,7 +2293,7 @@ const apart = (a: { x: number; y: number; width: number; height: number }, b: { 
 
 test.describe('chicken game v2 myth eras', () => {
   test('the registry orders fire, big cats, jungle, myth, the gate and the forest one era step apart', () => {
-    expect(ENDLESS_ERAS.map((e) => e.id)).toEqual(['fire', 'big-cats', 'jungle', 'myth-1', 'myth-2', GATE_KEY_ERA_ID]);
+    expect(ENDLESS_ERAS.map((e) => e.id)).toEqual(['fire', 'big-cats', 'jungle', 'myth-1', 'myth-2', GATE_KEY_ERA_ID, 'antlion', 'octopus']);
     ENDLESS_ERAS.forEach((e, i) => expect(e.from).toBe(ENDLESS_FROM + ERA_SCORE_STEP * i));
     expect(ENDLESS_ERAS[3].creatures.map((c) => c.kind)).toEqual(['cyclops', 'hydra']);
     expect(ENDLESS_ERAS[4].creatures.map((c) => c.kind)).toEqual(['cerberus']);

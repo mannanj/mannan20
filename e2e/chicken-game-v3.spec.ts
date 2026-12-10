@@ -19,6 +19,7 @@ interface V3Bridge {
 }
 
 const ALL_SCENES_SCORE = (ENDLESS_ERAS.at(-1)?.from ?? 0) + 500;
+const LAST_ERA = ENDLESS_ERAS.at(-1);
 const DUEL_WAIT_MS = 40_000;
 const fastForward = (page: Page, ms: number) => page.evaluate((n) => (window as unknown as { __chicken: V3Bridge }).__chicken.fastForward(n), ms);
 const forceEra = (page: Page, id: string) => page.evaluate((e) => (window as unknown as { __chicken: V3Bridge }).__chicken.forceEra(e), id);
@@ -104,7 +105,7 @@ test.describe('Chicken v3', () => {
   test('after the last scene of the first lap the chicken talks, then play carries on into the repeat', async ({ page }) => {
     test.setTimeout(120_000);
     await gotoV3(page, ALL_SCENES_SCORE);
-    await expect.poll(async () => (await eraOf(page)).id, { timeout: 30_000 }).toBe('forest');
+    await expect.poll(async () => (await eraOf(page)).id, { timeout: 30_000 }).toBe(LAST_ERA?.id);
     expect((await eraOf(page)).lap).toBe(1);
     await fastForward(page, ERA_MAX_MS + 1000);
     const mono = page.getByTestId('chicken-monologue');
@@ -130,7 +131,7 @@ test.describe('Chicken v3', () => {
     expect(era.id).toBe('big-cats');
   });
 
-  test('??? shows Not yet implemented with an updates sign-up, then returns to the forest instead of restarting', async ({ page }) => {
+  test('??? shows Not yet implemented with an updates sign-up, then returns to the last scene instead of restarting', async ({ page }) => {
     test.setTimeout(120_000);
     await page.route('**/api/game/updates', (route) =>
       route.request().method() === 'GET'
@@ -138,7 +139,7 @@ test.describe('Chicken v3', () => {
         : route.fulfill({ json: { subscribed: true, email: 'p***@example.com', pending: true } })
     );
     await gotoV3(page, ALL_SCENES_SCORE);
-    await expect.poll(async () => (await eraOf(page)).id, { timeout: 30_000 }).toBe('forest');
+    await expect.poll(async () => (await eraOf(page)).id, { timeout: 30_000 }).toBe(LAST_ERA?.id);
     await fastForward(page, ERA_MAX_MS + 1000);
     await page.getByTestId('choice-mystery').click({ timeout: 90_000 });
     const panel = page.getByTestId('mystery-panel');
@@ -154,7 +155,7 @@ test.describe('Chicken v3', () => {
     await page.getByTestId('mystery-continue').click();
     await expect(panel).toHaveCount(0);
     const era = await eraOf(page);
-    expect(era.id).toBe('forest');
+    expect(era.id).toBe(LAST_ERA?.id);
     expect(era.lap).toBe(1);
     expect((await bridge(page)).score).toBeGreaterThanOrEqual(before);
   });
@@ -198,13 +199,13 @@ test.describe('Chicken v3', () => {
 
   test('the scene picker shows the current scene, expands in order, and replays any played scene', async ({ page }) => {
     await gotoV3(page, ALL_SCENES_SCORE);
-    await expect.poll(async () => (await eraOf(page)).id, { timeout: 30_000 }).toBe('forest');
+    await expect.poll(async () => (await eraOf(page)).id, { timeout: 30_000 }).toBe(LAST_ERA?.id);
     const picker = page.getByTestId('scene-picker');
-    await expect(page.getByTestId('scene-picker-current')).toHaveText('Enchanted forest');
+    await expect(page.getByTestId('scene-picker-current')).toHaveText(LAST_ERA?.label ?? '');
     await expect(page.getByTestId('scene-picker-list')).toHaveCount(0);
     await page.getByTestId('scene-picker-toggle').click();
     const options = page.getByTestId('scene-picker-list').getByRole('button');
-    await expect(options).toHaveText([/Backyard/, /Fire form/, /Big cats/, /Jungle/, /Myth/, /The gate/, /Enchanted forest/]);
+    await expect(options).toHaveText([/Backyard/, /Fire form/, /Big cats/, /Jungle/, /Myth/, /The gate/, /Enchanted forest/, /Antlion desert/, /Octopus planet/]);
     await page.getByTestId('scene-option-jungle').click();
     await expect.poll(async () => (await eraOf(page)).id).toBe('jungle');
     await expect(picker).toHaveAttribute('data-scene', 'jungle');
