@@ -1,5 +1,7 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import type { EndlessScene } from './endless-eras';
+import type { OctoMoment } from './octopus-reveal';
+import { OctopusWorld } from './octopus-world';
 
 const STARS = [
   [6, 8],
@@ -23,14 +25,27 @@ const GATE_BG = '/game/scenes/temple-gate.webp';
 const GATE_PAN_PX = 60;
 const FOREST_BG = '/game/scenes/forest.webp';
 const JUNGLE_BG = '/game/scenes/jungle.webp';
+const OCTOPUS_LINGER_MS = 5000;
 
 interface EndlessSceneryProps {
   scene: EndlessScene | null;
   groundFrac: number;
+  farness: () => number;
+  onMoment: (moment: OctoMoment) => void;
 }
 
-export const EndlessScenery = memo(function EndlessScenery({ scene, groundFrac }: EndlessSceneryProps) {
+export const EndlessScenery = memo(function EndlessScenery({ scene, groundFrac, farness, onMoment }: EndlessSceneryProps) {
   const groundTop = `${groundFrac * 100}%`;
+  const octopus = scene === 'octopus';
+  const [octoMounted, setOctoMounted] = useState(octopus);
+  useEffect(() => {
+    if (octopus) {
+      setOctoMounted(true);
+      return;
+    }
+    const id = window.setTimeout(() => setOctoMounted(false), OCTOPUS_LINGER_MS);
+    return () => window.clearTimeout(id);
+  }, [octopus]);
   return (
     <div data-testid="endless-scene" data-scene={scene ?? 'none'} className="pointer-events-none absolute inset-0 z-[2]">
       <div
@@ -95,6 +110,11 @@ export const EndlessScenery = memo(function EndlessScenery({ scene, groundFrac }
           style={{ top: groundTop }}
         />
       </div>
+      {octoMounted && (
+        <div data-testid="octopus-scene" className={`absolute inset-0 transition-opacity duration-[5000ms] ${octopus ? 'opacity-100' : 'opacity-0'}`}>
+          <OctopusWorld groundFrac={groundFrac} farness={farness} onMoment={onMoment} />
+        </div>
+      )}
     </div>
   );
 });

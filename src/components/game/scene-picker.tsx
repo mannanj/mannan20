@@ -15,6 +15,7 @@ const SCENE_DOTS: Record<string, string> = {
   'myth-1': '#d9c08a',
   'myth-2': '#a58bff',
   forest: '#5fd3c4',
+  octopus: '#c27a4a',
 };
 
 export const SCENES = [{ id: BACKYARD_SCENE_ID, label: 'Backyard' }, ...ENDLESS_ERAS.map((e) => ({ id: e.id, label: e.label }))];

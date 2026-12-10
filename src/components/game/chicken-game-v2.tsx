@@ -369,7 +369,7 @@ import {
   segmentHitsRect,
   wobbleOffset,
 } from './sword';
-import { LATER_SWORD_TREE_CHANCE, TREES_PER_FOREST } from './endless-eras';
+import { LATER_SWORD_TREE_CHANCE, OCTOPUS_ERA_ID, TREES_PER_FOREST } from './endless-eras';
 import { DROP_BEHIND_BONUS, ENDLESS_ERAS, GATE_KEY_ERA_ID, PHOENIX2_TALON_SCALE, REAL_CHICKEN_UNLOCK_SCORE, eraIndexById, ENDLESS_FROM, ERA_MAX_MS, ERA_OVERRUN_MS, ERA_TRANSITION_MS, createEraClock, creatureDurationScale, currentEra, dropScaleForLap, dueCreature, enterEraStep, finishesLap, eraScene, lapStartScore, nextEraStep, poolForLap, sceneCoversStage, shiftEraTime, stepForIndex, type EndlessEraDef, type EndlessScene } from './endless-eras';
 import { EndlessScenery } from './endless-scenery';
 import { GAME_TUNING, type GameTuning } from './game-tuning';
@@ -407,7 +407,8 @@ import { boardForVersion, LATEST_GAME_VERSION, type GameVersion } from '@/lib/ga
 import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT, COMBO_TIERS, CRIT_FACTOR, newCombo, registerHit, type ComboHit } from './chicken-combo';
 import { ComboHud, type ComboHudHandle } from './combo-hud';
 import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
-import { depthScale, newDepth, restScale, stepDepth } from './chicken-depth';
+import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, depthScale, newDepth, restScale, stepDepth } from './chicken-depth';
+import type { OctoMoment } from './octopus-reveal';
 import type { MonologueChoice } from './chicken-monologue';
 import { InventoryBag, InventoryProvider, isGameItemId, useInventory, type GameItemId, type InventoryItem, type UseResult } from '@/components/inventory';
 import { labelFor } from '@/components/inventory/items';
@@ -1104,6 +1105,9 @@ const CHIPS_PER_CLICK = 4;
 const SWARM_LIFE_MS = 600_000;
 const SLASH_SOUND_GAP_MS = 120;
 const LOD_KEY_TIERS = 8;
+const STARE_ERA_MS = 2200;
+const STARE_ERA_DELAY_MS = 1500;
+const STARE_REVEAL_MS = 3200;
 
 export function onUseItem(itemId: string): UseResult | void {
   if (!isFeatherSkinItem(itemId)) return creatureItemHandler?.(itemId);
@@ -1430,11 +1434,25 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const cannonRef = useRef<CannonControl | null>(null);
   const cursorShapeRef = useRef<CursorOffset[] | null>(null);
   const [mysteryReveal, setMysteryReveal] = useState<{ kind: OrbKind; x: number; y: number } | null>(null);
+  const [stare, setStare] = useState(false);
+  const stareTimerRef = useRef(0);
+  const stareAtCamera = useCallback((ms: number, delayMs = 0) => {
+    window.clearTimeout(stareTimerRef.current);
+    stareTimerRef.current = window.setTimeout(() => {
+      setStare(true);
+      stareTimerRef.current = window.setTimeout(() => setStare(false), ms);
+    }, delayMs);
+  }, []);
+  useEffect(() => () => window.clearTimeout(stareTimerRef.current), []);
   const enterEraUi = useCallback((step: number) => {
     const clock = eraRef.current;
-    setEraUi(enterEraStep(clock, step, scoreRef.current, playMsRef.current, tuning.eraCreatures));
+    const era = enterEraStep(clock, step, scoreRef.current, playMsRef.current, tuning.eraCreatures);
+    setEraUi(era);
     setLapUi(clock.lap);
-  }, [tuning.eraCreatures]);
+    if (era.id !== OCTOPUS_ERA_ID) stareAtCamera(STARE_ERA_MS, STARE_ERA_DELAY_MS);
+  }, [tuning.eraCreatures, stareAtCamera]);
+  const chickenFarness = useCallback(() => (DEPTH_NEAR_SCALE - depthScale(depthRef.current.z)) / (DEPTH_NEAR_SCALE - DEPTH_FAR_SCALE), []);
+  const onOctoMoment = useCallback((moment: OctoMoment) => stareAtCamera(moment === 'reveal' ? STARE_REVEAL_MS : STARE_ERA_MS), [stareAtCamera]);
   const shieldRef = useRef(0);
   const gateKeyRef = useRef<(() => void) | null>(null);
   const swordRef = useRef(createSwordState());
@@ -6000,7 +6018,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       </div>
       <SpaceGate gate={gate} count={gateCount} onSkip={() => resumeFromGate(true)} onStart={startGateCountdown} />
       {space3dOn && <SpaceFlight3D progressRef={flightProgressRef} leaving={stage === 'moon' || isSpaceStage(stage)} />}
-      <EndlessScenery scene={sceneUi} groundFrac={GROUND_FRAC} />
+      <EndlessScenery scene={sceneUi} groundFrac={GROUND_FRAC} farness={chickenFarness} onMoment={onOctoMoment} />
       <canvas ref={canvasRef} data-testid="chicken-swarm-canvas" className="absolute inset-0 z-[3] pointer-events-none" />
       <canvas ref={chainCanvasRef} data-testid="chicken-chain-canvas" className="pointer-events-none absolute inset-0 z-[25]" />
       <MartianLayer
@@ -6361,6 +6379,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
               skin={skin}
               wound={wound}
               distress={distress}
+              stare={stare}
               burn={burnLive}
               char={charSpots[skin] ?? NO_CHAR}
             />

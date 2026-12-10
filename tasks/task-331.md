@@ -14,5 +14,9 @@ Bigger
 - [ ] Scene changes as one continuous journey through worlds and universes: no jumps or transition screens; black holes or wormholes for some; a massive spaceship you ride without knowing where it's going, landing on unknown places
 - [ ] Top-right map view instead of the list; once everything is visited, go back to old places
 - [ ] Scan-yourself mode: webcam face scan (minimum), optional body shots, a model you tweak with a few options (size, colors, clothes); play as the chicken and squeeze you
+- [x] Octopus world: wormhole in, camera pressed against giant octopus skin that pulls back as the chicken flies far, octopus planet ground, planets with black animal silhouettes, black holes with ant-like swarms; chicken stares at the camera at dramatic moments
+- [ ] In space with the chicken far away: pet shots go into a tiny wormhole at the gun and come out of a tiny wormhole that follows the chicken
+- [ ] Antlion desert (video ~38 min): travel through desert mountains with antlion pits; other chickens and animals slide in and get pincered; then our chicken falls in. A later fall is very fast: the antlion grabs the chicken and pulls it through a wormhole back home or somewhere else. The antlion flings sand and rocks into the air, setting off avalanches that make climbing out harder
+- [ ] Map view in the top right instead of the scene list
 - [ ] Tower-defense mode with chickens instead of balloons, as a mode or a natural turn in the game
 - Location: `src/components/game/`

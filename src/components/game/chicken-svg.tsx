@@ -16,6 +16,7 @@ interface ChickenSvgProps {
   distress?: 0 | 1 | 2;
   burn?: boolean;
   char?: CharSpot[];
+  stare?: boolean;
 }
 
 export type Distress = 0 | 1 | 2;
@@ -89,6 +90,23 @@ function SweatDrop({ x, y, delay, heavy, uid }: { x: number; y: number; delay: n
     <g className={`chicken-sweat${heavy ? ' chicken-sweat-heavy' : ''}`} style={{ animationDelay: `${delay}s`, transformBox: 'view-box', transformOrigin: `${x}px ${y}px` }} data-testid="chicken-sweat">
       <path d={`M${x} ${y - 6.5} C ${x + 3.9} ${y - 0.8}, ${x + 4.2} ${y + 3.9}, ${x} ${y + 5.2} C ${x - 4.2} ${y + 3.9}, ${x - 3.9} ${y - 0.8}, ${x} ${y - 6.5} Z`} fill={`url(#${uid}-sweat)`} stroke="#8FCBEF" strokeWidth="0.5" />
       <ellipse cx={x - 1.3} cy={y} rx="0.8" ry="1.6" fill="white" opacity="0.9" />
+    </g>
+  );
+}
+
+function StareFace({ beak, beakDark, mouth, wattle }: { beak: string; beakDark: string; mouth: string; wattle: string }) {
+  return (
+    <g data-testid="chicken-stare" style={{ transformBox: 'view-box', transformOrigin: '40px 28px', animation: 'chickenStare 420ms ease-out forwards' }}>
+      <ellipse cx="33" cy="25" rx="5.4" ry="6" fill="white" stroke="#1a1a1a" strokeWidth="1.1" />
+      <ellipse cx="47" cy="25" rx="5.4" ry="6" fill="white" stroke="#1a1a1a" strokeWidth="1.1" />
+      <circle cx="33.6" cy="25.6" r="1.5" fill="#1a1a1a" />
+      <circle cx="46.4" cy="25.6" r="1.5" fill="#1a1a1a" />
+      <path d="M27 15.5 Q32 12.5 37.5 15" stroke="#1a1a1a" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+      <path d="M42.5 16.5 Q48 13.5 53 17.5" stroke="#1a1a1a" strokeWidth="1.9" strokeLinecap="round" fill="none" />
+      <path d="M35.5 32 L40 29.5 L44.5 32 L40 35 Z" fill={beak} />
+      <path d="M36.5 35.5 L43.5 35.5 L40 41 Z" fill={beakDark} />
+      <ellipse cx="40" cy="35.3" rx="3.4" ry="1.2" fill={mouth} />
+      <ellipse cx="40" cy="45" rx="3.2" ry="4" fill={wattle} />
     </g>
   );
 }
@@ -203,6 +221,7 @@ export const ChickenSvg = memo(function ChickenSvg({
   distress = 0,
   burn = false,
   char,
+  stare = false,
 }: ChickenSvgProps) {
   const uid = useId();
   const clampedTier = Math.max(0, Math.min(tier, TIERS.length - 1));
@@ -356,12 +375,18 @@ export const ChickenSvg = memo(function ChickenSvg({
         )}
         <ellipse cx="40" cy="28" rx="16" ry="14" fill={headFill} />
         <path d="M33 16 L35 5 L38 15 L41 3 L44 14 L47 6 L49 16" fill={skin.comb} />
-        <path d="M55 25 L65 19 L66 38 L55 33 Z" fill={skin.mouth} />
-        <path d="M55 21 L74 14 L58 27 Z" fill={skin.beakTop} />
-        <path d="M55 33 L72 44 L57 36 Z" fill={skin.beakBottom} />
-        <g className="chicken-sq-eye">
-          {distress === 0 ? <Eye kind={eyeKind} /> : <DistressFace level={distress} />}
-        </g>
+        {stare ? (
+          <StareFace beak={skin.beakTop} beakDark={skin.beakBottom} mouth={skin.mouth} wattle={skin.wattle} />
+        ) : (
+          <>
+            <path d="M55 25 L65 19 L66 38 L55 33 Z" fill={skin.mouth} />
+            <path d="M55 21 L74 14 L58 27 Z" fill={skin.beakTop} />
+            <path d="M55 33 L72 44 L57 36 Z" fill={skin.beakBottom} />
+            <g className="chicken-sq-eye">
+              {distress === 0 ? <Eye kind={eyeKind} /> : <DistressFace level={distress} />}
+            </g>
+          </>
+        )}
         {skin.accessory === 'visor' && (
           <g>
             <rect x="37" y="17" width="21" height="12" rx="4" fill="#263238" opacity="0.82" />
@@ -377,7 +402,7 @@ export const ChickenSvg = memo(function ChickenSvg({
             />
           </g>
         )}
-        <ellipse cx="52" cy="40" rx="4" ry="5" fill={skin.wattle} />
+        {!stare && <ellipse cx="52" cy="40" rx="4" ry="5" fill={skin.wattle} />}
       </g>
       <g className="chicken-sq-wing-left">
         <g
