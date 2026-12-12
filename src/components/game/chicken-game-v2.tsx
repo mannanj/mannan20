@@ -410,6 +410,7 @@ import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT
 import { ComboHud, type ComboHudHandle } from './combo-hud';
 import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
 import { downlevelText, nextDownlevel } from './mult-countdown';
+import { NaturalWormhole, VORTEX_MS, VORTEX_PEAK } from './natural-wormhole';
 import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, depthScale, newDepth, pullNear, restScale, stepDepth } from './chicken-depth';
 import type { OctoMoment } from './octopus-reveal';
 import type { MonologueChoice } from './chicken-monologue';
@@ -1116,8 +1117,8 @@ const STARE_PIT_MS = 1800;
 const PIT_EDGE_FRAC = 0.16;
 const PIT_BOTTOM_FRAC = 0.72;
 const PIT_ESCAPE_PUSH = 14;
-const WORMHOLE_SWAP_MS = 650;
-const WORMHOLE_DONE_MS = 1500;
+const WORMHOLE_SWAP_MS = VORTEX_MS * VORTEX_PEAK;
+const WORMHOLE_DONE_MS = VORTEX_MS;
 
 export function onUseItem(itemId: string): UseResult | void {
   if (!isFeatherSkinItem(itemId)) return creatureItemHandler?.(itemId);
@@ -6135,7 +6136,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       <SpaceGate gate={gate} count={gateCount} onSkip={() => resumeFromGate(true)} onStart={startGateCountdown} />
       {space3dOn && <SpaceFlight3D progressRef={flightProgressRef} leaving={stage === 'moon' || isSpaceStage(stage)} />}
       <EndlessScenery scene={sceneUi} groundFrac={GROUND_FRAC} farness={chickenFarness} onMoment={onOctoMoment} trap={trapView} />
-      {wormholeKey > 0 && <div key={wormholeKey} data-testid="wormhole-flash" className="pointer-events-none fixed inset-0 z-[70] animate-[wormholeFlash_1500ms_ease-in-out_forwards] bg-[repeating-conic-gradient(from_0deg,#1b0638_0deg,#5b2bd1_12deg,#13e0d0_20deg,#1b0638_30deg)] [mask-image:radial-gradient(circle,black_0%,black_55%,transparent_75%)]" />}
+      {wormholeKey > 0 && <NaturalWormhole token={wormholeKey} origin={() => ({ x: physicsRef.current.x + CHICKEN_W / 2, y: physicsRef.current.y + CHICKEN_H / 2 })} />}
       {pitStruggle && (
         <div data-testid="pit-hint" data-hud="" className={`pointer-events-none fixed bottom-[230px] left-1/2 -translate-x-1/2 ${HUD_LAYER} rounded-full bg-black/55 px-4 py-1.5 text-base font-bold text-[#ffe2a8] animate-pulse`}>
           {PIT_COPY.climb}

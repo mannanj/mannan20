@@ -2251,7 +2251,7 @@ test.describe('chicken game v2 myth eras', () => {
     expect(CREATURE_SPECS.cerberus.dropChance).toBe(1);
   });
 
-  test('the temple, the gate and the forest scenes follow the eras and the forest photo fades in', async ({ page }) => {
+  test('the temple, the gate and the forest scenes follow the eras, and we travel from the gate into the forest', async ({ page }) => {
     await enterEra(page, 'myth-1');
     await expect(page.getByTestId('endless-scene')).toHaveAttribute('data-scene', 'temple');
     await page.evaluate(() => (window as unknown as { __chicken: MythBridge }).__chicken.forceEra('myth-2'));
@@ -2259,7 +2259,9 @@ test.describe('chicken game v2 myth eras', () => {
     await page.evaluate((id) => (window as unknown as { __chicken: MythBridge }).__chicken.forceEra(id), GATE_KEY_ERA_ID);
     await expect(page.getByTestId('endless-scene')).toHaveAttribute('data-scene', 'forest');
     await expect(page.getByTestId('forest-scene')).toHaveCSS('background-image', /forest\.webp/);
-    await expect(page.getByTestId('forest-scene')).toHaveCSS('transition-duration', '5s');
+    await expect(page.getByTestId('forest-scene')).toHaveAttribute('data-travel', 'here');
+    await expect(page.getByTestId('gate-scene')).toHaveAttribute('data-travel', 'passed');
+    await expect(page.getByTestId('travel-rush')).toHaveCount(1);
   });
 
   test('the real-chicken toast stays hidden at 50,000 because headlines are off', async ({ page }) => {

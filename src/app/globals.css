@@ -1940,21 +1940,8 @@ body.gem-rain-active #header > div:first-child {
   }
 }
 
-@keyframes wormholeFlash {
-  0% {
-    opacity: 0;
-    transform: scale(0.05) rotate(0deg);
-  }
-  35% {
-    opacity: 1;
-    transform: scale(1.6) rotate(220deg);
-  }
-  65% {
-    opacity: 1;
-    transform: scale(2.4) rotate(420deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(4) rotate(640deg);
-  }
+@property --travel-r {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 160%;
 }
