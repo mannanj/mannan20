@@ -1,24 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { TOY_HONK_CHANCE } from '@/lib/chicken-audio';
-import { pickToyKind, TOY_CHANCE_BASE, TOY_EARLY_SCORE, toyChance, toyRate } from './chicken-sound-mix';
-
-const LATE = { score: TOY_EARLY_SCORE * 10, stage: 'none', comboMult: 1, frenzy: false };
+import { pickToyKind, TOY_CHANCE, toyChance, toyRate } from './chicken-sound-mix';
 
 describe('rubber toy sound mix', () => {
-  test('the toy dominates the early game', () => {
-    expect(toyChance({ ...LATE, score: 0 })).toBeGreaterThan(0.5);
-  });
-
-  test('frenzy, multiplied combos and the moon bring the toy back above the base mix', () => {
-    expect(toyChance({ ...LATE, frenzy: true })).toBeGreaterThan(TOY_CHANCE_BASE);
-    expect(toyChance({ ...LATE, comboMult: 2 })).toBeGreaterThan(TOY_CHANCE_BASE);
-    expect(toyChance({ ...LATE, stage: 'moon' })).toBeGreaterThan(TOY_CHANCE_BASE);
-  });
-
-  test('outside those periods the real chicken leads but the toy still shows up', () => {
-    expect(toyChance(LATE)).toBe(TOY_CHANCE_BASE);
-    expect(TOY_CHANCE_BASE).toBeGreaterThan(0);
-    expect(TOY_CHANCE_BASE).toBeLessThan(0.5);
+  test('the real chicken plays; the toy squeeze is a rare surprise', () => {
+    expect(toyChance()).toBe(TOY_CHANCE);
+    expect(TOY_CHANCE).toBeGreaterThan(0);
+    expect(TOY_CHANCE).toBeLessThanOrEqual(0.02);
   });
 
   test('honks are rarer than squeaks', () => {

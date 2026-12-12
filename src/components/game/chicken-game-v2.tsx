@@ -2555,7 +2555,6 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
     const chicken = chickenElRef.current;
     if (!rubber || !chicken) return;
     franticUntilRef.current = performance.now() + FRANTIC_DURATION_MS;
-    playToy('wail', 1);
     if (squashTimerRef.current) clearTimeout(squashTimerRef.current);
     if (squashAttrTimerRef.current) clearTimeout(squashAttrTimerRef.current);
     if (franticTimerRef.current) clearInterval(franticTimerRef.current);
@@ -2583,7 +2582,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
     };
     step();
     franticTimerRef.current = setInterval(step, FRANTIC_STEP_MS);
-  }, [playToy]);
+  }, []);
 
   const applySquash = useCallback(
     (e?: ReactMouseEvent<HTMLDivElement>) => {
@@ -3762,13 +3761,12 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       }
       if (h.tierUp) {
         chime(COMBO_TIERS.indexOf(h.tierUp) * TIER_CHIME_STEPS);
-        playToy('wail', 1);
         shakeStage(TIER_SHAKE_PX);
       }
       if (streakTimerRef.current) clearTimeout(streakTimerRef.current);
       streakTimerRef.current = setTimeout(loseStreak, h.windowMs);
     },
-    [chime, shakeStage, loseStreak, playToy]
+    [chime, shakeStage, loseStreak]
   );
 
   const missStage = useCallback(
@@ -3886,7 +3884,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
           TIERS[newTier].screamRate * (1 - SCREAM_JITTER / 2 + Math.random() * SCREAM_JITTER);
         const hawkCall = screamOverrideRef.current === 'hawk';
         const pitch = streakHit ? comboPitch(streakHit.count) : 1;
-        const toyTurn = !hawkCall && Math.random() < toyChance({ score: shown, stage: stageRef.current, comboMult: streakMult, frenzy: frenzyOn });
+        const toyTurn = !hawkCall && Math.random() < toyChance();
         const played = silent ? null : hawkCall ? playHawk() : toyTurn ? playToy(pickToyKind(Math.random()), toyRate(pitch, Math.random())) : playScream(rate * pitch);
         if (played) {
           recordPlay({ type: hawkCall ? 'hawk' : 'scream', key: played.key, rate: played.rate, at: Date.now() });
