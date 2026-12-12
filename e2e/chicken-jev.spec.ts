@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { JEV_ACTIVE_MS, JEV_CLICK_INTERVAL_MS, JEV_COPY } from '../src/components/game/jev-helper';
+import { JEV_ACTIVE_MS, JEV_CLICK_INTERVAL_MS } from '../src/components/game/jev-helper';
+import { PET_NAMES } from '../src/components/game/gear';
 
 interface Bridge {
   forceOrb: (kind: string) => void;
@@ -29,7 +30,7 @@ test('the Jev orb puts Jev straight to work at the bottom, and he never falls as
   await page.waitForTimeout(2000);
   expect((await scoreText(page)) - before).toBeGreaterThanOrEqual(Math.floor(2000 / JEV_CLICK_INTERVAL_MS) - 1);
   await page.screenshot({ path: 'test-results/jev-active.png' });
-  await expect(page.getByTestId('jev-crosshair')).toContainText(JEV_COPY.tag);
+  await expect(page.getByTestId('jev-crosshair')).toContainText(PET_NAMES.jev);
   await page.waitForTimeout(JEV_ACTIVE_MS + 2000);
   await expect(page.getByTestId('jev')).toHaveAttribute('data-phase', 'active');
 });

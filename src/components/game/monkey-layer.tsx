@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { useInventory } from '@/components/inventory';
-import { GEAR_HOLDER_ATTR, multLabel } from './gear';
+import { GEAR_HOLDER_ATTR, multLabel, PET_COLORS, PET_NAMES } from './gear';
 import type { GearControl } from './gear-layer';
 import type { CursorOffset } from './chicken-orbs';
 import { HelperCrosshairs, activeCursors, type HelperAim } from './helper-crosshairs';
-import { PetGunPicker } from './pet-gun-picker';
+import { PetGunPicker, PetNameTag } from './pet-gun-picker';
 import {
   HELPER_WAKE_HOP,
   HELPER_WAKE_MS,
@@ -218,7 +218,7 @@ export function MonkeyLayer({ controlRef, jungle, dartSound, speak, targets, pau
       )}
       {box && (
         <div data-testid="monkey" data-phase={phase} className={`pointer-events-none fixed inset-0 z-[90] overflow-hidden ${paused ? 'invisible' : ''}`}>
-          {phase === 'active' && <HelperCrosshairs aimRef={aimRef} tag={MONKEY_COPY.tag} testId="monkey-crosshair" />}
+          {phase === 'active' && <HelperCrosshairs aimRef={aimRef} tag={PET_NAMES.monkey} color={PET_COLORS.monkey} testId="monkey-crosshair" />}
           {DART_SLOTS.map((slot) => (
             <div
               key={slot}
@@ -241,8 +241,9 @@ export function MonkeyLayer({ controlRef, jungle, dartSound, speak, targets, pau
           >
             {sleeping && <span className="absolute -top-6 left-1/2 text-lg font-bold text-white/80 animate-pulse">z z z</span>}
             {owned && (
-              <div className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2">
-                <PetGunPicker pet="monkey" name="Monkey" />
+              <div className="absolute bottom-full left-1/2 mb-1 flex -translate-x-1/2 items-center gap-1.5">
+                <PetNameTag pet="monkey" />
+                <PetGunPicker pet="monkey" name={PET_NAMES.monkey} />
               </div>
             )}
             <img src={phase === 'active' ? MONKEY_ART.shoot : MONKEY_ART.sit} alt="" draggable={false} className={`h-full w-full object-contain object-bottom ${monkeyOnLeft ? '-scale-x-100' : ''} ${sleeping ? 'brightness-75' : ''}`} />

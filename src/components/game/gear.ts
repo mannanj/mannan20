@@ -37,6 +37,7 @@ export function multBadge(mult: number): string {
 export type PetGuns = Partial<Record<PetId, GunId>>;
 
 export const PET_NAMES: Record<PetId, string> = { jev: 'Jev', monkey: 'Monkey' };
+export const PET_COLORS: Record<PetId, string> = { jev: '#2563eb', monkey: '#9333ea' };
 
 export function equipGun(guns: PetGuns, pet: PetId, gun: GunId | null): PetGuns {
   const next: PetGuns = {};

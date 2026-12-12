@@ -4,7 +4,7 @@ import { COSMOS_FORCE_SCORE, COSMOS_START_SCORE, ESCAPE_STAGES, JUPITER_SCORE } 
 import { ERA_REGISTRY, FRENZY_CAP_MS, FRENZY_DURATION_MS, ORB_GAP_MIN_MS, ORB_REGISTRY, PACE_CURVE, SCHEDULE_TICK_MS, paceTarget, pickOrbKind, unlockedKinds, type SchedulerContext } from '../src/components/game/chicken-pacing';
 import { chickenOutline, insideChicken, OUTLINE_SAMPLES, type OutlinePattern } from '../src/components/game/chicken-outline';
 import { FIRE_FLAMING_SCORE, FIRE_FULL_SCORE, LIGHTNING_BLACK_SCORE, LIGHTNING_RED_SCORE } from '../src/components/game/chicken-fire';
-import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_MS, CURSOR_HAND_HOT_X, MULTIPLY_BLINK_BEFORE_END_MS, MULTIPLY_VANISH_SPREAD_MS, CURSOR_HAND_HOT_Y, CURSOR_HIT_PAD, CURSOR_RING_INNER_RADIUS, CURSOR_RING_OUTER_RADIUS, CURSOR_X3_OFFSET, CURSOR_X5_OFFSET, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
+import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_MS, CURSOR_GROW_BOTH, CURSOR_GROW_X3, CURSOR_GROW_X5, CURSOR_HAND_SIZE, grownHitPad, MULTIPLY_BLINK_BEFORE_END_MS, MULTIPLY_VANISH_SPREAD_MS, CURSOR_HIT_PAD, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
 import { GAME_TUNING, scaledClicks } from '../src/components/game/game-tuning';
 import { MARTIAN_CLICKS_GOAL } from '../src/components/game/martians';
 
@@ -119,9 +119,6 @@ interface OrbBridge {
 }
 
 const SHOT_DIR = process.env.ORB_SHOT_DIR;
-const X5_ARM = CURSOR_X5_OFFSET;
-const X3_SPREAD = CURSOR_X3_OFFSET;
-const HAND_HOT = { x: CURSOR_HAND_HOT_X, y: CURSOR_HAND_HOT_Y };
 const BUFF_MS = CURSOR_BUFF_MS;
 const EXTEND_PER_CLICK_MS = 50;
 const EXTEND_CLICKS = 10;
@@ -245,75 +242,21 @@ test.describe('chicken game v2 ability orbs', () => {
     expect(gained).toBeLessThanOrEqual(under);
   });
 
-  test('cursor x5 adds four diagonal cursors in an X', async ({ page }) => {
-    await gotoGame(page, '?variant=2');
-    const mx = 640;
-    const my = 330;
-    await page.mouse.move(mx, my);
-    await collect(page, 'cursor5');
-    await expect(page.getByTestId('chicken-extra-cursor')).toHaveCount(5);
-    await page.waitForTimeout(80);
-    const boxes = await page.getByTestId('chicken-extra-cursor').evaluateAll((els) =>
-      els.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.x, y: r.y };
-      })
-    );
-    const found = boxes
-      .map((b) => `${Math.round(b.x + HAND_HOT.x - mx)},${Math.round(b.y + HAND_HOT.y - my)}`)
-      .sort();
-    const expected = ['0,0', `-${X5_ARM},-${X5_ARM}`, `${X5_ARM},-${X5_ARM}`, `-${X5_ARM},${X5_ARM}`, `${X5_ARM},${X5_ARM}`].sort();
-    expect(found).toEqual(expected);
-    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-x5.png` });
-  });
-
-  test('cursor layouts: triangle of 3, X of 5 around the anchor, 15 as anchor + rings of 6 and 8', async ({ page }) => {
-    await gotoGame(page, '?variant=2');
-    await page.mouse.move(640, 330);
-    const offsets = () =>
-      page.evaluate(() => (window as unknown as { __chicken: { state: () => { cursorOffsets: { dx: number; dy: number }[] } } }).__chicken.state().cursorOffsets);
-    const radii = (os: { dx: number; dy: number }[]) => os.map((o) => Math.round(Math.hypot(o.dx, o.dy))).sort((a, b) => a - b);
-    await collect(page, 'cursor3');
-    const all3 = await offsets();
-    expect(all3).toHaveLength(4);
-    expect(all3.filter((o) => (o as { hidden?: boolean }).hidden)).toEqual([{ dx: 0, dy: 0, hidden: true }]);
-    const tri = all3.filter((o) => !(o as { hidden?: boolean }).hidden);
-    expect(tri).toHaveLength(3);
-    const sides = [[0, 1], [1, 2], [0, 2]].map(([i, j]) => Math.hypot(tri[i].dx - tri[j].dx, tri[i].dy - tri[j].dy));
-    for (const side of sides) {
-      expect(side).toBeGreaterThan(X3_SPREAD * Math.sqrt(3) - 4);
-      expect(side).toBeLessThan(X3_SPREAD * Math.sqrt(3) + 4);
-    }
-    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-x3-triangle.png` });
-    await page.evaluate((m) => (window as unknown as { __chicken: { fastForward: (ms: number) => void } }).__chicken.fastForward(m), BUFF_MS + 1000);
-    await page.waitForTimeout(100);
-    await collect(page, 'cursor5');
-    const x = await offsets();
-    expect(x).toContainEqual({ dx: 0, dy: 0 });
-    expect(x.filter((o) => o.dx !== 0 && Math.abs(o.dx) === Math.abs(o.dy))).toHaveLength(4);
-    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-x5-cross.png` });
-    await collect(page, 'cursor3');
-    const rings = await offsets();
-    expect(rings).toHaveLength(15);
-    const r = radii(rings);
-    expect(r[0]).toBe(0);
-    expect(r.filter((v) => Math.abs(v - CURSOR_RING_INNER_RADIUS) < 8)).toHaveLength(6);
-    expect(r.filter((v) => Math.abs(v - CURSOR_RING_OUTER_RADIUS) < 8)).toHaveLength(8);
-    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-x15-rings.png` });
-  });
-
-  test('cursor x3 multiplies the set: 15 with x5, 3 alone', async ({ page }) => {
+  test('cursor power-ups grow one hand instead of adding cursors, with a countdown beside it', async ({ page }) => {
     await gotoGame(page, '?variant=2');
     await page.mouse.move(640, 330);
     await collect(page, 'cursor3');
-    expect((await snap(page)).cursors).toBe(4);
-    await expect(page.getByTestId('chicken-extra-cursor')).toHaveCount(3);
+    await expect(page.getByTestId('chicken-extra-cursor')).toHaveCount(1);
+    expect((await snap(page)).cursors).toBe(1);
+    await expect(page.locator('[data-cursor-size]')).toHaveAttribute('data-cursor-size', String(CURSOR_GROW_X3));
+    const small = (await page.getByTestId('chicken-extra-cursor').locator('svg').boundingBox())?.width ?? 0;
+    expect(small).toBeCloseTo(CURSOR_HAND_SIZE * CURSOR_GROW_X3, 0);
+    await expect(page.getByTestId('cursor-countdown')).toBeVisible();
     await collect(page, 'cursor5');
-    await expect(page.getByTestId('chicken-extra-cursor')).toHaveCount(15);
-    expect((await snap(page)).cursors).toBe(15);
-    await page.mouse.move(641, 331);
-    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-x15.png` });
-    expect(X3_SPREAD).toBeGreaterThan(0);
+    await expect(page.locator('[data-cursor-size]')).toHaveAttribute('data-cursor-size', String(CURSOR_GROW_BOTH));
+    await expect(page.getByTestId('chicken-extra-cursor')).toHaveCount(1);
+    expect((await snap(page)).cursors).toBe(1);
+    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/cursor-grown.png` });
   });
 
   test('buffs last their full time and every chicken click extends them by 0.05s', async ({ page }) => {
@@ -334,31 +277,16 @@ test.describe('chicken game v2 ability orbs', () => {
     expect((await snap(page)).cursors).toBe(1);
   });
 
-  test('a click fires at every cursor and each one that lands scores a point', async ({ page }) => {
+  test('a bigger hand squeezes the chicken from farther away', async ({ page }) => {
     await gotoGame(page, '?variant=2');
     await collect(page, 'cursor5');
+    await page.evaluate(() => (window as unknown as { __chicken: { placeChicken: (x: number, y: number) => void } }).__chicken.placeChicken(600, 300));
     const box = await page.getByTestId('chicken').boundingBox();
     if (!box) throw new Error('no chicken');
-    const cx = box.x + box.width / 2;
-    const cy = box.y + box.height / 2;
+    const reach = Math.round((CURSOR_HIT_PAD + grownHitPad(CURSOR_GROW_X5)) / 2);
     const before = (await snap(page)).score;
-    const clickX = cx - X5_ARM;
-    const clickY = cy - X5_ARM;
-    const offsets = [[0, 0], [-X5_ARM, -X5_ARM], [X5_ARM, -X5_ARM], [-X5_ARM, X5_ARM], [X5_ARM, X5_ARM]];
-    const landing = offsets.filter(([dx, dy]) => {
-      const x = clickX + dx;
-      const y = clickY + dy;
-      return x >= box.x - CURSOR_HIT_PAD && x <= box.x + box.width + CURSOR_HIT_PAD && y >= box.y - CURSOR_HIT_PAD && y <= box.y + box.height + CURSOR_HIT_PAD;
-    }).length;
-    await page.mouse.click(clickX, clickY);
-    expect((await snap(page)).score).toBe(before + landing);
-    await collect(page, 'cursor3');
-    const box2 = await page.getByTestId('chicken').boundingBox();
-    if (!box2) throw new Error('no chicken');
-    const mid = (await snap(page)).score;
-    await page.mouse.click(box2.x + box2.width / 2, box2.y + box2.height / 2);
-    const gained = (await snap(page)).score - mid;
-    expect(gained).toBeGreaterThanOrEqual(3);
+    await page.mouse.click(box.x - reach, box.y + box.height / 2);
+    expect((await snap(page)).score).toBeGreaterThan(before);
   });
 
   test('screenshots: orb and multiply clones', async ({ page }) => {

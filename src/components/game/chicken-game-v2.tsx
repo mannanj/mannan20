@@ -180,7 +180,6 @@ import {
   CURSOR_HAND_HOT_X,
   CURSOR_HAND_HOT_Y,
   CURSOR_HAND_SIZE,
-  CURSOR_HIT_PAD,
   MAX_CHICKENS_ON_SCREEN,
   MULTIPLY_FACTOR,
   ORB_COLLECT_SHARDS,
@@ -196,8 +195,9 @@ import {
   ORB_WOBBLE_AMPLITUDE,
   ORB_WOBBLE_FREQUENCY,
   VANISH_FEATHERS,
-  buildCursorOffsets,
-  scatterOffsets,
+  cursorBuffLeft,
+  cursorGrow,
+  grownHitPad,
   crossedOrbs,
   pointInCircle,
   pointInRect,
@@ -409,6 +409,7 @@ import { boardForVersion, LATEST_GAME_VERSION, type GameVersion } from '@/lib/ga
 import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT, COMBO_TIERS, CRIT_FACTOR, newCombo, registerHit, type ComboHit } from './chicken-combo';
 import { ComboHud, type ComboHudHandle } from './combo-hud';
 import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
+import { downlevelText, nextDownlevel } from './mult-countdown';
 import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, depthScale, newDepth, restScale, stepDepth } from './chicken-depth';
 import type { OctoMoment } from './octopus-reveal';
 import type { MonologueChoice } from './chicken-monologue';
@@ -650,6 +651,7 @@ const TIER_SHAKE_PX = 14;
 const CRIT_CHIME_STEPS = 12;
 const TIER_CHIME_STEPS = 4;
 const POP_RISE_PX = 24;
+const CURSOR_TIMER_GAP_PX = 6;
 const DEPTH_MAX_DT_MS = 50;
 const MYSTERY_REVEAL_EDGE_PX = 100;
 const MYSTERY_REVEAL_MIN_Y = 340;
@@ -1712,6 +1714,12 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   aimOnRef.current = aimOn;
   const [scattering, setScattering] = useState(false);
   const cursorElsRef = useRef<HTMLDivElement[]>([]);
+  const cursorGrowRef = useRef(1);
+  const [cursorSize, setCursorSize] = useState(1);
+  const cursorTimerElRef = useRef<HTMLDivElement | null>(null);
+  const multTimerElRef = useRef<HTMLSpanElement | null>(null);
+  const comboUntilRef = useRef(0);
+  const comboMultRef = useRef(1);
   const cursorLayerRef = useRef<HTMLDivElement>(null);
   const chickenElRef = useRef<HTMLDivElement>(null);
   const facingElRef = useRef<HTMLDivElement>(null);
@@ -3589,6 +3597,17 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         playMsRef.current += dtMs;
         if (playMsRef.current - lastCheckMsRef.current >= SCHEDULE_TICK_MS) runPaceCheck();
       }
+      const multEl = multTimerElRef.current;
+      if (multEl) {
+        if (comboUntilRef.current <= ts) comboMultRef.current = 1;
+        const down = nextDownlevel(ts, multRef.current, [
+          { factor: FRENZY_FACTOR, until: frenzyUntilRef.current },
+          { factor: GIANT_FACTOR, until: giantUntilRef.current },
+          { factor: comboMultRef.current, until: comboUntilRef.current },
+        ]);
+        multEl.style.display = down ? 'block' : 'none';
+        if (down) multEl.textContent = downlevelText(down);
+      }
       const frenzyLeft = frenzyUntilRef.current - ts;
       const frenzyEl = frenzyElRef.current;
       if (frenzyEl) {
@@ -3703,17 +3722,30 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
           scatteringRef.current = scatterOn;
           setScattering(scatterOn);
         }
-        const offsets = shape ?? (scatterOn ? scatterOffsets(Math.random) : buildCursorOffsets(x5, x3));
+        const grow = shape ? 1 : cursorGrow(x5, x3);
+        const offsets = shape ?? [{ dx: 0, dy: 0 }];
         cursorOffsetsRef.current = offsets;
-        setOverlayOffsets(offsets.length > 1 ? offsets.filter((o) => !o.hidden) : []);
+        cursorGrowRef.current = grow;
+        setCursorSize(grow);
+        setOverlayOffsets(offsets.length > 1 ? offsets.filter((o) => !o.hidden) : grow > 1 ? offsets : []);
       }
       const mouse = mouseRef.current;
       const els = cursorElsRef.current;
-      const overlays = cursorOffsetsRef.current.length > 1 ? cursorOffsetsRef.current.filter((o) => !o.hidden) : [];
+      const grow = cursorGrowRef.current;
+      const overlays = cursorOffsetsRef.current.length > 1 ? cursorOffsetsRef.current.filter((o) => !o.hidden) : grow > 1 ? cursorOffsetsRef.current : [];
       for (let i = 0; i < overlays.length; i++) {
         const el = els[i];
         if (el) {
-          el.style.transform = `translate(${mouse.x + overlays[i].dx - CURSOR_HAND_HOT_X}px, ${mouse.y + overlays[i].dy - CURSOR_HAND_HOT_Y}px)`;
+          el.style.transform = `translate(${mouse.x + overlays[i].dx - CURSOR_HAND_HOT_X * grow}px, ${mouse.y + overlays[i].dy - CURSOR_HAND_HOT_Y * grow}px)`;
+        }
+      }
+      const timerEl = cursorTimerElRef.current;
+      if (timerEl) {
+        const left = cursorBuffLeft(ts, buff.x5Until, buff.x3Until);
+        timerEl.style.display = left > 0 && !shape ? 'block' : 'none';
+        if (left > 0) {
+          timerEl.textContent = `${Math.ceil(left / 1000)}s`;
+          timerEl.style.transform = `translate(${mouse.x + (CURSOR_HAND_SIZE * grow) / 2 + CURSOR_TIMER_GAP_PX}px, ${mouse.y - CURSOR_TIMER_GAP_PX}px)`;
         }
       }
     },
@@ -3744,6 +3776,8 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const loseStreak = useCallback(() => {
     if (streakTimerRef.current) clearTimeout(streakTimerRef.current);
     streakTimerRef.current = null;
+    comboUntilRef.current = 0;
+    comboMultRef.current = 1;
     const lost = breakCombo(streakRef.current);
     if (lost >= COMBO_SHOW_AT) saveBestStreak();
     comboHudRef.current?.lose(lost);
@@ -3765,6 +3799,8 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       }
       if (streakTimerRef.current) clearTimeout(streakTimerRef.current);
       streakTimerRef.current = setTimeout(loseStreak, h.windowMs);
+      comboUntilRef.current = performance.now() + h.windowMs;
+      comboMultRef.current = h.mult;
     },
     [chime, shakeStage, loseStreak]
   );
@@ -4473,7 +4509,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         if (offset.dx === 0 && offset.dy === 0) {
           if (moundRef.current?.hitAt(px, py)) continue;
           if (target?.closest(PASS_THROUGH_BLOCKERS)) continue;
-          const pad = CURSOR_HIT_PAD;
+          const pad = grownHitPad(cursorGrowRef.current);
           let under = 0;
           if (!aimed && !rootSplitRef.current && !moundRef.current?.active() && !isGripping(birdRef.current.phase) && pointInRect(px, py, p.x - pad, p.y - pad, CHICKEN_W + pad * 2, CHICKEN_H + pad * 2)) under += 1;
           for (const motion of cloneMotionRef.current.values()) {
@@ -6221,6 +6257,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
 
       <div data-testid="chicken-score" data-hud="" className={`absolute top-[265px] left-1/2 -translate-x-1/2 ${HUD_LAYER} text-5xl font-bold text-white tabular-nums pointer-events-none [text-shadow:0_0_3px_rgba(0,0,0,0.6),0_2px_16px_rgba(0,0,0,0.55)]`}>
         <RollingScoreText value={score} />
+        <span ref={multTimerElRef} data-testid="mult-countdown" className="absolute left-full top-1/2 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-full bg-black/55 px-2.5 py-1 text-base font-bold text-[#ffd84d] [text-shadow:none]" />
       </div>
 
       {mercyCaption && (
@@ -6601,8 +6638,10 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       <div
         ref={cursorLayerRef}
         data-pressed="false"
+        data-cursor-size={cursorSize}
         className="group pointer-events-none absolute inset-0 z-40"
       >
+        <div ref={cursorTimerElRef} data-testid="cursor-countdown" className="absolute left-0 top-0 hidden whitespace-nowrap rounded-full bg-black/60 px-2 py-0.5 text-sm font-bold tabular-nums text-[#ffd84d] will-change-transform" />
         {overlayOffsets.map((offset, i) => (
           <div
             key={`${offset.dx},${offset.dy}`}
@@ -6610,15 +6649,15 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
             ref={(el) => {
               if (el) {
                 cursorElsRef.current[i] = el;
-                el.style.transform = `translate(${mouseRef.current.x + offset.dx - CURSOR_HAND_HOT_X}px, ${mouseRef.current.y + offset.dy - CURSOR_HAND_HOT_Y}px)`;
+                el.style.transform = `translate(${mouseRef.current.x + offset.dx - CURSOR_HAND_HOT_X * cursorSize}px, ${mouseRef.current.y + offset.dy - CURSOR_HAND_HOT_Y * cursorSize}px)`;
               }
             }}
             className={`absolute top-0 left-0 will-change-transform ${offset.dx === 0 && offset.dy === 0 ? 'drop-shadow-[0_0_3px_#ffd84d] drop-shadow-[0_0_8px_rgba(255,216,77,0.85)]' : ''}`}
             data-main={offset.dx === 0 && offset.dy === 0 ? '1' : '0'}
           >
             <svg
-              width={CURSOR_HAND_SIZE}
-              height={CURSOR_HAND_SIZE}
+              width={CURSOR_HAND_SIZE * cursorSize}
+              height={CURSOR_HAND_SIZE * cursorSize}
               viewBox="0 0 40 40"
               className="origin-center transition-transform duration-75 group-data-[pressed=true]:scale-x-[1.06] group-data-[pressed=true]:scale-y-[0.86]"
             >

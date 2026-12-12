@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { useInventory } from '@/components/inventory';
-import { GEAR_HOLDER_ATTR, GUN_SHOT_MS } from './gear';
-import { PetGunPicker } from './pet-gun-picker';
+import { GEAR_HOLDER_ATTR, GUN_SHOT_MS, PET_COLORS, PET_NAMES } from './gear';
+import { PetGunPicker, PetNameTag } from './pet-gun-picker';
 import { AboveBadge } from './above-badge';
 import type { GearControl } from './gear-layer';
 import type { CursorOffset } from './chicken-orbs';
@@ -228,7 +228,7 @@ export function JevLayer({ controlRef, targets, paused, cursors, click, speak, g
                   <img ref={fistRef} src={JEV_ART.armFist} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain opacity-0" />
                 </div>
               </div>
-              <HelperCrosshairs aimRef={aimRef} tag={JEV_COPY.tag} testId="jev-crosshair" />
+              <HelperCrosshairs aimRef={aimRef} tag={PET_NAMES.jev} color={PET_COLORS.jev} testId="jev-crosshair" row={1} />
             </>
           )}
           <div
@@ -242,8 +242,9 @@ export function JevLayer({ controlRef, targets, paused, cursors, click, speak, g
             className="pointer-events-auto absolute"
           >
             {owned && (
-              <div className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2">
-                <PetGunPicker pet="jev" name="Jev" />
+              <div className="absolute bottom-full left-1/2 mb-1 flex -translate-x-1/2 items-center gap-1.5">
+                <PetNameTag pet="jev" />
+                <PetGunPicker pet="jev" name={PET_NAMES.jev} />
               </div>
             )}
             <img src={sleeping ? JEV_ART.sleep : JEV_ART.bust} alt="" draggable={false} className="h-full w-full object-contain object-bottom" />

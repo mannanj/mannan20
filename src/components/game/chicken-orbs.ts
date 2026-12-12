@@ -249,6 +249,26 @@ export function scatterOffsets(rng: () => number): CursorOffset[] {
   return [{ dx: 0, dy: 0 }, ...scattered];
 }
 
+export const CURSOR_GROW_X3 = 1.6;
+export const CURSOR_GROW_X5 = 2.2;
+export const CURSOR_GROW_BOTH = 2.8;
+
+export function cursorGrow(x5Active: boolean, x3Active: boolean): number {
+  if (x5Active && x3Active) return CURSOR_GROW_BOTH;
+  if (x5Active) return CURSOR_GROW_X5;
+  if (x3Active) return CURSOR_GROW_X3;
+  return 1;
+}
+
+export function grownHitPad(grow: number): number {
+  return CURSOR_HIT_PAD + Math.round(((grow - 1) * CURSOR_HAND_SIZE) / 2);
+}
+
+export function cursorBuffLeft(now: number, x5Until: number, x3Until: number): number {
+  const live = [x5Until, x3Until].filter((t) => t > now);
+  return live.length > 0 ? Math.min(...live) - now : 0;
+}
+
 export function buildCursorOffsets(x5Active: boolean, x3Active: boolean): CursorOffset[] {
   const anchor: CursorOffset = { dx: 0, dy: 0 };
   if (x5Active && x3Active) {

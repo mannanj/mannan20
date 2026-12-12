@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useInventory } from '@/components/inventory';
 import { ItemArt } from '@/components/inventory/item-art';
 import { labelFor } from '@/components/inventory/items';
-import { GEAR_COPY, GEAR_MULT, gunHolder, isGearItem, multBadge, PET_NAMES, type PetId } from './gear';
+import { GEAR_COPY, GEAR_MULT, gunHolder, isGearItem, multBadge, PET_COLORS, PET_NAMES, type PetId } from './gear';
 import { assignPetGun, usePetGuns } from './pet-guns';
 
 const BUTTON_ART_SIZE = 22;
@@ -94,5 +94,13 @@ export function PetGunPicker({ pet, name }: PetGunPickerProps) {
         </div>
       )}
     </div>
+  );
+}
+
+export function PetNameTag({ pet }: { pet: PetId }) {
+  return (
+    <span data-testid={`${pet}-name-tag`} style={{ backgroundColor: PET_COLORS[pet] }} className="pointer-events-none whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold text-white shadow-[0_0_0_1px_rgba(255,255,255,0.2)]">
+      {PET_NAMES[pet]}
+    </span>
   );
 }
