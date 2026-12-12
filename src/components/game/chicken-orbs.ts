@@ -105,8 +105,19 @@ export const GIANT_FACTOR = 2.5;
 export const GIANT_DURATION_MS = 15_000 * POWERUP_TIME_SCALE;
 export const GIANT_SCALE = 1.6;
 export const MAGNET_DURATION_MS = 10_000 * POWERUP_TIME_SCALE;
-export const MAGNET_PULL_PER_MS = 0.0022;
-export const MAGNET_MAX_SPEED = 0.9;
+export const MAGNET_PIN_PER_MS = 0.006;
+export const MAGNET_PIN_Y_FRAC = 0.66;
+export const MAGNET_HOVER_PX = 6;
+export const MAGNET_MIN_CENTER_Y = 530;
+export const MAGNET_HOVER_MS = 420;
+
+export function magnetPin(vw: number, vh: number, w: number, h: number, ts: number): { x: number; y: number } {
+  return { x: vw / 2 - w / 2, y: Math.max(vh * MAGNET_PIN_Y_FRAC, MAGNET_MIN_CENTER_Y) - h / 2 + Math.sin(ts / MAGNET_HOVER_MS) * MAGNET_HOVER_PX };
+}
+
+export function easeToward(from: number, to: number, dt: number): number {
+  return from + (to - from) * Math.min(1, dt * MAGNET_PIN_PER_MS);
+}
 export const ORB_DRIFT_SPEED = 0.05;
 export const ORB_SPAWN_MARGIN = 80;
 export const ORB_WOBBLE_AMPLITUDE = 14;

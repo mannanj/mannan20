@@ -31,6 +31,13 @@ export function stepDepth(s: DepthState, ts: number, dt: number, free: boolean, 
   return s.z;
 }
 
+export function pullNear(s: DepthState, ts: number, dt: number): number {
+  s.target = 0;
+  s.nextAt = ts + DEPTH_HOLD_MIN_MS;
+  s.z += (0 - s.z) * Math.min(1, dt * DEPTH_RETURN_PER_MS);
+  return s.z;
+}
+
 export function depthScale(z: number): number {
   return DEPTH_NEAR_SCALE + (DEPTH_FAR_SCALE - DEPTH_NEAR_SCALE) * z;
 }

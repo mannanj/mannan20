@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, DEPTH_REST, depthScale, newDepth, stepDepth } from './chicken-depth';
+import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, DEPTH_REST, depthScale, newDepth, pullNear, stepDepth } from './chicken-depth';
 
 const FRAME = 16;
 
@@ -32,5 +32,13 @@ describe('chicken depth', () => {
     const far = run(true, 4000, 0.95);
     run(false, 2000, 0.95, far);
     expect(far.z).toBeCloseTo(DEPTH_REST, 2);
+  });
+});
+
+describe('magnet pulls the chicken to the front', () => {
+  test('depth eases to the nearest plane', () => {
+    const s = newDepth();
+    for (let i = 0; i < 200; i++) pullNear(s, i * 16, 16);
+    expect(s.z).toBeLessThan(0.01);
   });
 });

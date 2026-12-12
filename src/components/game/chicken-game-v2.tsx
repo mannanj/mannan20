@@ -376,7 +376,7 @@ import { DROP_BEHIND_BONUS, ENDLESS_ERAS, GATE_KEY_ERA_ID, PHOENIX2_TALON_SCALE,
 import { EndlessScenery } from './endless-scenery';
 import { GAME_TUNING, type GameTuning } from './game-tuning';
 import { readSavedScore, useSavedScore } from './use-saved-score';
-import { GIANT_DURATION_MS, GIANT_FACTOR, MAGNET_DURATION_MS, MAGNET_MAX_SPEED, MAGNET_PULL_PER_MS, MYSTERY_REVEAL_MS, pickMysteryEffect } from './chicken-orbs';
+import { easeToward, GIANT_DURATION_MS, GIANT_FACTOR, MAGNET_DURATION_MS, magnetPin, MYSTERY_REVEAL_MS, pickMysteryEffect } from './chicken-orbs';
 import { useChickenSounds } from '@/hooks/use-chicken-sounds';
 import { chickenOutline, outlinePatternFor, projectOutline, warmOutlines, type OutlineFrame, type OutlinePoint } from './chicken-outline';
 import { drawEmbers, drawHeatShimmer, drawIgnition, drawOutlineFlames, drawFireBody, drawSilhouetteAura, emitEmbers, fireFilterFor, fireLevelFor, FIRE_BODY_START, lightningStyleFor, makeIgnition, strokeLightning, tickIgnition, updateEmbers, type Ember, type IgnitionState, type LightningStyle } from './chicken-fire';
@@ -410,7 +410,7 @@ import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT
 import { ComboHud, type ComboHudHandle } from './combo-hud';
 import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
 import { downlevelText, nextDownlevel } from './mult-countdown';
-import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, depthScale, newDepth, restScale, stepDepth } from './chicken-depth';
+import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, depthScale, newDepth, pullNear, restScale, stepDepth } from './chicken-depth';
 import type { OctoMoment } from './octopus-reveal';
 import type { MonologueChoice } from './chicken-monologue';
 import { InventoryBag, InventoryProvider, isGameItemId, useInventory, type GameItemId, type InventoryItem, type UseResult } from '@/components/inventory';
@@ -1090,7 +1090,7 @@ const CREATURE_FLY_UP_PUSH = 0.3;
 const CREATURE_TOP_MARGIN = 12;
 const SCENE_FLOOR_SINK = 0.15;
 const CREATURE_CLEAR_GAIN = 0.02;
-const MAGNET_FRAME_GAIN = 0.02;
+const MAGNET_ABOVE_FRAC = 0.9;
 const HOLD_FLAP_MS = 160;
 const HOLD_FLAP_PX = 4;
 const HOLD_FLAP_DEG = 10;
@@ -1427,6 +1427,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const eraRef = useRef(createEraClock());
   const giantUntilRef = useRef(0);
   const magnetUntilRef = useRef(0);
+  const magnetElRef = useRef<HTMLDivElement | null>(null);
   const dropRollRef = useRef<number | null>(null);
   const [creatureUi, setCreatureUi] = useState<{ kind: CreatureKind | null; hold: boolean }>({ kind: null, hold: false });
   const creatureUiRef = useRef(creatureUi);
@@ -4871,12 +4872,6 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       }
       if (pitTick.taken) takenRef.current();
       if (ct.done) syncCreatureUi(null, false);
-      if (ts < magnetUntilRef.current && m.x >= 0 && flying && !ct.hold) {
-        const dx = m.x - (p.x + CHICKEN_W / 2);
-        const dy = m.y - (p.y + CHICKEN_H / 2);
-        push.x = Math.max(-MAGNET_MAX_SPEED, Math.min(MAGNET_MAX_SPEED, push.x + dx * MAGNET_PULL_PER_MS * MAGNET_FRAME_GAIN));
-        push.y = Math.max(-MAGNET_MAX_SPEED, Math.min(MAGNET_MAX_SPEED, push.y + dy * MAGNET_PULL_PER_MS * MAGNET_FRAME_GAIN));
-      }
       const liveBurn = birdTick.heat === 2;
       if (liveBurn && !burnLiveRef.current) {
         burnLiveRef.current = true;
@@ -5343,6 +5338,12 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
           return false;
         };
 
+        if (ts < magnetUntilRef.current && modeRef.current === 'flying' && portal.phase === 'idle' && !creatureHoldRef.current && !pitHoldRef.current && !isGripping(bird.phase)) {
+          const pin = magnetPin(vw, vh, CHICKEN_W, CHICKEN_H, ts);
+          p.x = easeToward(p.x, pin.x, dtMs);
+          p.y = easeToward(p.y, pin.y, dtMs);
+          p.rotation = easeToward(p.rotation, 0, dtMs);
+        }
         if (p.x <= 0 || p.x >= vw - CHICKEN_W) {
           const side: PortalSide = p.x <= 0 ? 'left' : 'right';
           if (!tryEdgeSpecial(side)) {
@@ -5682,9 +5683,15 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         const depthFree = !scripted && !creatureHold && !rootBusy && modeRef.current === 'flying';
         const depthDt = depthTsRef.current ? Math.min(ts - depthTsRef.current, DEPTH_MAX_DT_MS) : 0;
         depthTsRef.current = ts;
-        const depth = depthScale(stepDepth(depthRef.current, ts, depthDt, depthFree, Math.random)) / restScale();
+        const magnetOn = ts < magnetUntilRef.current && depthFree;
+        const depth = depthScale(magnetOn ? pullNear(depthRef.current, ts, depthDt) : stepDepth(depthRef.current, ts, depthDt, depthFree, Math.random)) / restScale();
         const sx = (1 + sizeBoostRef.current) * stageScale * depth;
         const sy = sx * rollRef.current;
+        const magnetEl = magnetElRef.current;
+        if (magnetEl) {
+          magnetEl.style.display = magnetOn ? 'block' : 'none';
+          if (magnetOn) magnetEl.style.transform = `translate(${p.x + CHICKEN_W / 2}px, ${p.y + CHICKEN_H / 2 - (CHICKEN_H / 2) * sx * MAGNET_ABOVE_FRAC}px)`;
+        }
         renderScaleRef.current.sx = sx;
         renderScaleRef.current.sy = sy;
         chickenElRef.current.style.transform =
@@ -6459,6 +6466,14 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         </div>
       )}
 
+      <div ref={magnetElRef} data-testid="magnet-pin" className="pointer-events-none absolute left-0 top-0 z-[19] hidden will-change-transform">
+        <svg width="84" height="96" viewBox="0 0 84 96" aria-hidden="true" className="absolute -left-[42px] -top-[96px] drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]">
+          <path d="M14 8 L14 50 A28 28 0 0 0 70 50 L70 8 L52 8 L52 50 A10 10 0 0 1 32 50 L32 8 Z" fill="#d62828" stroke="#5a0d0d" strokeWidth="2" strokeLinejoin="round" transform="rotate(180 42 40)" />
+          <rect x="14" y="62" width="18" height="12" fill="#e8e8ec" stroke="#5a5a66" strokeWidth="2" />
+          <rect x="52" y="62" width="18" height="12" fill="#e8e8ec" stroke="#5a5a66" strokeWidth="2" />
+          <path d="M23 80 Q23 90 30 94 M61 80 Q61 90 54 94 M36 84 Q42 92 48 84" fill="none" stroke="#9fd8ff" strokeWidth="2.5" strokeLinecap="round" className="animate-pulse" />
+        </svg>
+      </div>
       <div
         ref={chickenElRef}
         data-testid="chicken"

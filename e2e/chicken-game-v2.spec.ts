@@ -4,7 +4,7 @@ import { COSMOS_FORCE_SCORE, COSMOS_START_SCORE, ESCAPE_STAGES, JUPITER_SCORE } 
 import { ERA_REGISTRY, FRENZY_CAP_MS, FRENZY_DURATION_MS, ORB_GAP_MIN_MS, ORB_REGISTRY, PACE_CURVE, SCHEDULE_TICK_MS, paceTarget, pickOrbKind, unlockedKinds, type SchedulerContext } from '../src/components/game/chicken-pacing';
 import { chickenOutline, insideChicken, OUTLINE_SAMPLES, type OutlinePattern } from '../src/components/game/chicken-outline';
 import { FIRE_FLAMING_SCORE, FIRE_FULL_SCORE, LIGHTNING_BLACK_SCORE, LIGHTNING_RED_SCORE } from '../src/components/game/chicken-fire';
-import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_MS, CURSOR_GROW_BOTH, CURSOR_GROW_X3, CURSOR_GROW_X5, CURSOR_HAND_SIZE, grownHitPad, MULTIPLY_BLINK_BEFORE_END_MS, MULTIPLY_VANISH_SPREAD_MS, CURSOR_HIT_PAD, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
+import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_MS, CURSOR_GROW_BOTH, CURSOR_GROW_X3, CURSOR_GROW_X5, CURSOR_HAND_SIZE, grownHitPad, MAGNET_HOVER_PX, magnetPin, MULTIPLY_BLINK_BEFORE_END_MS, MULTIPLY_VANISH_SPREAD_MS, CURSOR_HIT_PAD, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
 import { GAME_TUNING, scaledClicks } from '../src/components/game/game-tuning';
 import { MARTIAN_CLICKS_GOAL } from '../src/components/game/martians';
 
@@ -275,6 +275,26 @@ test.describe('chicken game v2 ability orbs', () => {
     expect((await snap(page)).cursorBuffMs.x5).toBe(0);
     await expect(page.getByTestId('chicken-extra-cursor')).toHaveCount(0);
     expect((await snap(page)).cursors).toBe(1);
+  });
+
+  test('the magnet pulls the chicken to the center, closer, and pins it under a magnet', async ({ page }) => {
+    await gotoGame(page, `?variant=3&start=${ENDLESS_FROM + ERA_SCORE_STEP / 2}`);
+    const first = await page.getByTestId('chicken').boundingBox();
+    if (!first) throw new Error('no chicken');
+    await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+    await page.evaluate(() => (window as unknown as { __chicken: { placeChicken: (x: number, y: number) => void } }).__chicken.placeChicken(60, 120));
+    const before = await page.getByTestId('chicken').boundingBox();
+    await page.evaluate(() => (window as unknown as { __chicken: OrbBridge }).__chicken.forceOrb('magnet'));
+    await expect(page.locator('[data-testid="chicken-orb"][data-kind="magnet"]')).toHaveCount(1);
+    await page.evaluate(() => (window as unknown as { __chicken: OrbBridge }).__chicken.collectOrb('magnet'));
+    await expect(page.getByTestId('magnet-pin').locator('svg')).toBeVisible();
+    await page.waitForTimeout(1500);
+    const vp = page.viewportSize();
+    const box = await page.getByTestId('chicken').boundingBox();
+    if (!box || !before || !vp) throw new Error('no chicken');
+    expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThan(20);
+    expect(Math.abs(box.y + box.height / 2 - magnetPin(vp.width, vp.height, 0, 0, 0).y)).toBeLessThan(MAGNET_HOVER_PX + 20);
+    expect(box.width).toBeGreaterThan(before.width);
   });
 
   test('a bigger hand squeezes the chicken from farther away', async ({ page }) => {
