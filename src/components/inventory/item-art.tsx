@@ -45,6 +45,10 @@ function Monkey({ size }: { size: number }) {
   return <img src="/game/jev/monkey-sit.webp" alt="" width={size} height={size} draggable={false} className="object-contain" />;
 }
 
+function TreePet({ size }: { size: number }) {
+  return <img src="/game/creatures/tree-walk.webp" alt="" width={size} height={size} draggable={false} className="object-contain" />;
+}
+
 function Gun({ size, body, glow }: { size: number; body: string; glow: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
@@ -154,6 +158,7 @@ const ART: Record<string, (size: number) => ReactNode> = {
   sword: (size) => <Sword size={size} />,
   jev: (size) => <SleepingJev size={size} />,
   monkey: (size) => <Monkey size={size} />,
+  tree: (size) => <TreePet size={size} />,
   mongoose: (size) => <Mongoose size={size} />,
   'ray-gun': (size) => <RayGun size={size} />,
   'thunder-gun': (size) => <ThunderGun size={size} />,

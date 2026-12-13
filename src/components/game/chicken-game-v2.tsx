@@ -384,7 +384,8 @@ import { AppProvider } from '@/context/app-context';
 import { JevLayer, type JevControl } from './jev-layer';
 import { BirdCameo, cameoForScore, type CameoKind } from './bird-cameo';
 import { JEV_ART, JEV_ITEM_ID, MONKEY_ITEM_ID } from './jev-helper';
-import { MonkeyLayer, type MonkeyControl } from './monkey-layer';
+import { ShooterPetLayer, type PetControl } from './shooter-pet-layer';
+import { MONKEY_PET, recordTreeDefeat, TREE_PET, TREE_PET_ITEM_ID, treeJoins } from './shooter-pets';
 import { GearLayer, type GearControl } from './gear-layer';
 import { MoundLayer, type MoundControl } from './mound-layer';
 import { MONGOOSE_READY_KEY, MOUND_ITEM_ID } from './mounds';
@@ -1436,7 +1437,8 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const phoenix2Ref = useRef(false);
   const mysteryLastRef = useRef<OrbKind | null>(null);
   const jevRef = useRef<JevControl | null>(null);
-  const monkeyRef = useRef<MonkeyControl | null>(null);
+  const monkeyRef = useRef<PetControl | null>(null);
+  const treePetRef = useRef<PetControl | null>(null);
   const gearRef = useRef<GearControl | null>(null);
   const moundRef = useRef<MoundControl | null>(null);
   const cannonRef = useRef<CannonControl | null>(null);
@@ -2437,6 +2439,10 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       if (id === MONKEY_ITEM_ID) {
         monkeyRef.current?.wake();
         return { note: USE_NOTES.petHere(PET_NAMES.monkey) };
+      }
+      if (id === TREE_PET_ITEM_ID) {
+        treePetRef.current?.wake();
+        return { note: USE_NOTES.petHere(PET_NAMES.tree) };
       }
       if (isGearItem(id)) {
         const pets = PETS.filter((p) => itemsRef.current.some((i) => i.id === p));
@@ -4315,6 +4321,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       if (id === TREE_BARK_ID) {
         for (const color of CHIP_COLORS) spawnShards(x, y, CHIPS_PER_CLICK, color);
         playCreature('chop');
+        if (tap.completed && treeJoins(recordTreeDefeat(), itemsRef.current.some((i) => i.id === TREE_PET_ITEM_ID))) grantItem(TREE_PET_ITEM_ID, { x, y });
       }
       hit(undefined, true, { x, y }, tap.raw, creatureRef.current.kind === 'hydra');
     },
@@ -6544,11 +6551,22 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         </div>
       ))}
 
-      <MonkeyLayer
+      <ShooterPetLayer
+        config={MONKEY_PET}
         controlRef={monkeyRef}
-        jungle={sceneUi === 'jungle'}
-        dartSound={dart}
+        spawnHere={sceneUi === 'jungle'}
+        shotSound={dart}
         speak={() => playCreature('monkey')}
+        cursors={() => cursorOffsetsRef.current}
+        targets={helperTargets}
+        paused={monologue !== null || mysteryOpen || handPaused}
+        click={(at, count) => hit(undefined, false, at, count)}
+        gearRef={gearRef}
+      />
+      <ShooterPetLayer
+        config={TREE_PET}
+        controlRef={treePetRef}
+        spawnHere={false}
         cursors={() => cursorOffsetsRef.current}
         targets={helperTargets}
         paused={monologue !== null || mysteryOpen || handPaused}

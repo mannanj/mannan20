@@ -7,6 +7,10 @@ import { FIRE_FLAMING_SCORE, FIRE_FULL_SCORE, LIGHTNING_BLACK_SCORE, LIGHTNING_R
 import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_MS, CURSOR_GROW_BOTH, CURSOR_GROW_X3, CURSOR_GROW_X5, CURSOR_HAND_SIZE, grownHitPad, MAGNET_HOVER_PX, magnetPin, MULTIPLY_BLINK_BEFORE_END_MS, MULTIPLY_VANISH_SPREAD_MS, CURSOR_HIT_PAD, GOLDEN_LIFE_MS, MAX_CHICKENS_ON_SCREEN, MAX_GOLDEN_CHICKENS, ORB_LABELS, ORB_THRESHOLDS, type OrbKind } from '../src/components/game/chicken-orbs';
 import { GAME_TUNING, scaledClicks } from '../src/components/game/game-tuning';
 import { MARTIAN_CLICKS_GOAL } from '../src/components/game/martians';
+import { TREE_DEFEATS_KEY, TREE_DEFEATS_TO_JOIN, TREE_PET, TREE_PET_ITEM_ID } from '../src/components/game/shooter-pets';
+import { PET_COLORS, PET_NAMES } from '../src/components/game/gear';
+
+const hexToRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 const MAX_ORBS_ON_SCREEN = 3;
 
@@ -2495,6 +2499,28 @@ test.describe('Chicken v2 endless: forest, trees, sword and the render tiers', (
     await expect(page.getByTestId('creature-img')).toHaveAttribute('src', /tree-chipped/);
     await expect(hp).toBeHidden();
     await expect(page.getByTestId('creature-banner')).toHaveText(/lets go/);
+  });
+
+  test('the tree joins as a pet once it has been beaten the required number of times', async ({ page }) => {
+    test.setTimeout(90_000);
+    await enterEra(page, GATE_KEY_ERA_ID);
+    await page.evaluate(([key, n]) => localStorage.setItem(key, String(n)), [TREE_DEFEATS_KEY, TREE_DEFEATS_TO_JOIN - 1] as const);
+    await expect(page.getByTestId(TREE_PET.pet)).toHaveCount(0);
+    expect(await forceCreature(page, 'tree')).toBe(true);
+    await waitCreaturePhase(page, ['hold'], 30_000);
+    const bark = page.getByTestId('creature-target-bark');
+    for (let i = 0; i < TREE_HP; i++) {
+      if ((await forestCreature(page)).tamed) break;
+      await bark.click({ force: true });
+    }
+    expect((await forestCreature(page)).tamed).toBe(true);
+    await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __chicken: ForestBridge }).__chicken.inventory())).find((i) => i.id === TREE_PET_ITEM_ID)?.count ?? 0, { timeout: 5000 }).toBe(1);
+    expect(await page.evaluate((key) => Number(localStorage.getItem(key)), TREE_DEFEATS_KEY)).toBe(TREE_DEFEATS_TO_JOIN);
+    await expect(page.getByTestId(`${TREE_PET.pet}-body`)).toBeVisible({ timeout: 5000 });
+    const tag = page.getByTestId(`${TREE_PET.pet}-name-tag`);
+    await expect(tag).toHaveText(PET_NAMES.tree);
+    expect(await tag.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(hexToRgb(PET_COLORS.tree));
+    await expect(page.getByTestId(`${TREE_PET.pet}-crosshair`)).toBeAttached({ timeout: 5000 });
   });
 
   test('the sword tree: 25 pulls free the sword into the bag; equip, swipe-split a cluster, pieces merge back, toggle off', async ({ page }) => {

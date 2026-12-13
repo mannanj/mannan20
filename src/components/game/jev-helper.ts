@@ -66,7 +66,7 @@ export function helperPlayMs(call: number, rng: () => number): number {
   return call === 0 ? JEV_ACTIVE_MS : JEV_ACTIVE_MS + rng() * (HELPER_MAX_PLAY_MS - JEV_ACTIVE_MS);
 }
 
-export const PET_WIDTH: Record<PetId, number> = { jev: 2, monkey: 1 };
+export const PET_WIDTH: Record<PetId, number> = { jev: 2, monkey: 1, tree: 0.75 };
 
 export interface PetBox {
   w: number;

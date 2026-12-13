@@ -1,6 +1,6 @@
 export const GEAR_ITEMS = ['ray-gun', 'thunder-gun', 'freeze-gun', 'cannon'] as const;
 export type GunId = (typeof GEAR_ITEMS)[number];
-export const PETS = ['jev', 'monkey'] as const;
+export const PETS = ['jev', 'monkey', 'tree'] as const;
 export type PetId = (typeof PETS)[number];
 export const PET_GUNS_KEY = 'chicken-pet-guns';
 
@@ -36,8 +36,8 @@ export function multBadge(mult: number): string {
 
 export type PetGuns = Partial<Record<PetId, GunId>>;
 
-export const PET_NAMES: Record<PetId, string> = { jev: 'Jev', monkey: 'Monkey' };
-export const PET_COLORS: Record<PetId, string> = { jev: '#2563eb', monkey: '#9333ea' };
+export const PET_NAMES: Record<PetId, string> = { jev: 'Jev', monkey: 'Monkey', tree: 'Tree' };
+export const PET_COLORS: Record<PetId, string> = { jev: '#2563eb', monkey: '#9333ea', tree: '#15803d' };
 
 export function equipGun(guns: PetGuns, pet: PetId, gun: GunId | null): PetGuns {
   const next: PetGuns = {};

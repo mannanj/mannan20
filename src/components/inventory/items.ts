@@ -29,6 +29,7 @@ export const GAME_ITEMS = {
   sword: { label: 'Sword', max: 1, usable: true },
   jev: { label: 'Jev (asleep)', max: 1, usable: true },
   monkey: { label: 'Monkey', max: 1, usable: true },
+  tree: { label: 'Tree', max: 1, usable: true },
   mongoose: { label: 'Mongoose', max: 1, usable: true },
   'ray-gun': { label: 'Ray gun', max: 1, usable: true, draggable: true },
   'thunder-gun': { label: 'Thunder gun', max: 1, usable: true, draggable: true },
