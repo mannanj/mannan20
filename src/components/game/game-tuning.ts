@@ -1,6 +1,6 @@
 import type { BirdKind } from './bird-event';
 import type { CreatureKind } from './creature-event';
-import type { EraCreature } from './endless-eras';
+import { CAT_OFFSETS_MS, type EraCreature } from './endless-eras';
 
 export interface GameTuning {
   baseSpeed: number;
@@ -37,7 +37,10 @@ const V3_ERA_CREATURES: Record<string, EraCreature[]> = {
     { kind: 'kitty', atMs: V3_KITTY_AT_MS },
     { kind: 'lion', atMs: V3_BIG_CAT_DUEL_AT_MS, rival: 'tiger', banner: 'the tiger and the lion collide!' },
   ],
-  'myth-1': [{ kind: 'hydra', atMs: V3_CYCLOPS_DUEL_AT_MS, rival: 'cyclops', banner: 'the cyclops takes on the hydra' }],
+  'myth-1': [
+    { kind: 'hydra', atMs: V3_CYCLOPS_DUEL_AT_MS, rival: 'cyclops', banner: 'the cyclops takes on the hydra' },
+    { kind: 'statue', atMs: CAT_OFFSETS_MS.statue },
+  ],
   'myth-2': [{ kind: 'cerberus', atMs: V3_GATE_DUEL_AT_MS, rival: 'hydra', banner: 'the hydra meets cerberus at the gate' }],
 };
 

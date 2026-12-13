@@ -22,7 +22,7 @@ Done = reported done and deployed in that session. Verified = re-checked live on
 | Pet name labels above their heads, unique colors matching cursor and map | done (map view not built yet; use `PET_COLORS`) |
 | Magnet pins the chicken at the center | done |
 | Travel through nature between scenes, no slideshow fades or black/white flashes | done for endless eras + antlion dust devil; OPEN: stage-level changes (moon, rocket, Mars/Jupiter, escape flash, ground-scenery crossfade) and the octopus intro wormhole |
-| Tree becomes a pet after it is defeated twice | built + committed 2026-12-13, NOT deployed (held: Mannan gaming). Shared `ShooterPetLayer` now runs Monkey and Tree; defeats counted in localStorage `chicken-tree-defeats`; e2e 'the tree joins as a pet...' passes |
+| Tree becomes a pet after it is defeated twice | verified live 2026-12-13 (bf84391, deploy 85e01ab4). Shared `ShooterPetLayer` now runs Monkey and Tree; defeats counted in localStorage `chicken-tree-defeats`; e2e 'the tree joins as a pet...' passes |
 | ??? after the chicken's speech leads somewhere real | OPEN, proposal (doorway into antlion desert then octopus planet) awaits his yes |
 | Octopus planet, chicken stares at camera, antlion desert | done |
 | Map view top right with revisiting | OPEN |
@@ -30,7 +30,7 @@ Done = reported done and deployed in that session. Verified = re-checked live on
 | Tower-defense mode | OPEN |
 | Scan-yourself / play-as-chicken mode | OPEN |
 | Pet-shot wormholes in space | OPEN |
-| New bosses: living horned statue; Herculean strongman with soft eyed orbs on his elbows (SVG, no art spend) | OPEN |
+| New bosses: living horned statue; Herculean strongman with soft eyed orbs on his elbows (SVG, no art spend) | built 2026-12-13: Strongman in Jungle (15 s), Statue in Temple ruins (70 s, v2+v3); e2e both pass. Follow-up: seated strongman's legs read as plain tubes |
 | Eras not fun enough to hold their own | OPEN, plan below |
 
 ## Plan: every world builds to a boss
@@ -56,15 +56,16 @@ poke makes him flinch and drop it. Close both eyes for good and he sits down bea
 
 Sound rule: no new synth or arcade sounds; reuse recorded files only.
 
-## Held while Mannan was gaming (2026-12-13 12:00)
+## Test state (2026-12-13 12:30)
 
-- Deploy the tree pet commit.
-- Rerun the full chicken e2e suite on 1 worker. The '1,000 chickens p95' perf test failed (p95 67 ms vs 34) while League of Legends used a full core; rerun it on a quiet machine before treating it as a regression. v3 spec: 12 passed, 1 flaky (big-cats duel, passed on retry, run overlapped hot reloads).
+Quiet machine: '1,000 chickens p95' passes (the earlier failure was League load); v3 spec 14/14; gear, cannon, cast-v3 9/9; tree tests pass. Full chicken suite not yet run.
+
+Known glitch: a single pet sits bottom-center over the Leaderboard tab (petBox centers one pet).
 
 ## Order
 
 1. ~~Tree pet~~ (built).
-2. Strongman and Horned Statue (SVG creatures in `creature-event.tsx`), wired into Jungle and Temple.
+2. ~~Strongman and Horned Statue~~ (built).
 3. Boss defeat starts travel.
 4. Remaining stage-level transitions and the octopus wormhole.
 5. Then the backlog above, top to bottom.

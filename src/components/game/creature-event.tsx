@@ -6,7 +6,7 @@ import type { GameItemId } from '@/components/inventory';
 import type { CreatureSoundKey } from '@/lib/chicken-audio';
 import { hudPushOut, hudZone } from './hud-safe-zone';
 
-export type CreatureKind = 'kitty' | 'tiger' | 'lion' | 'cyclops' | 'hydra' | 'cerberus' | 'tree';
+export type CreatureKind = 'kitty' | 'tiger' | 'lion' | 'cyclops' | 'hydra' | 'cerberus' | 'tree' | 'statue' | 'strongman';
 export type CreatureMode = 'grab' | 'miss' | 'spectacle' | 'bite';
 export type CreaturePhase = 'idle' | 'enter' | 'act' | 'hold' | 'sit' | 'leave' | 'done';
 type Pose = 'walk' | 'stalk' | 'pounce' | 'hold' | 'sit';
@@ -51,6 +51,8 @@ interface CreatureBehaviour {
   holdX: number;
   holdY: number;
   pecksPerS: number;
+  freezeMs: number;
+  blink: { openMs: number; closedMs: number } | null;
 }
 
 export interface CreatureSpec extends CreatureBehaviour {
@@ -71,9 +73,10 @@ export interface CreatureSpec extends CreatureBehaviour {
   dropId: GameItemId | null;
   dropChance: number;
   sounds: { enter: CreatureSoundKey | null; act: CreatureSoundKey | null };
+  tamedBanner?: string;
 }
 
-export const CREATURE_ORDER: CreatureKind[] = ['kitty', 'tiger', 'lion', 'cyclops', 'hydra', 'cerberus', 'tree'];
+export const CREATURE_ORDER: CreatureKind[] = ['kitty', 'tiger', 'lion', 'cyclops', 'hydra', 'cerberus', 'tree', 'statue', 'strongman'];
 export const TREE_HP = 120;
 export const TREE_BARK_RAW = 3;
 export const TREE_PECK_PER_S = 2;
@@ -99,6 +102,24 @@ const TREE_SWORD_SLIT_W = 0.75;
 const TREE_SWORD_SLIT_H = 0.22;
 const TREE_SWORD_HIT_FRAC = 0.7;
 const TREE_SWORD_WOBBLE_DEG = 2.5;
+export const STATUE_FREEZE_MS = 600;
+export const STATUE_HORN_CLICKS = 20;
+export const STATUE_HORN_RAW = 4;
+export const STATUE_HOLD_MS = 30_000;
+export const STATUE_STAY_MS = 45_000;
+export const STATUE_HORN_IDS = ['left-horn', 'right-horn'] as const;
+export const STRONGMAN_EYE_CLICKS = 12;
+export const STRONGMAN_EYE_RAW = 4;
+export const STRONGMAN_HOLD_MS = 35_000;
+export const STRONGMAN_EYE_OPEN_MS = 1400;
+export const STRONGMAN_EYE_CLOSED_MS = 900;
+export const STRONGMAN_EYE_IDS = ['left-eye', 'right-eye'] as const;
+export const FLINCH_MS = 260;
+const FLINCH_PX = 7;
+const FLINCH_DEG = 3;
+const ORB_SCLERA = { x: 0.22, y: 0.43, w: 0.56, h: 0.34 };
+const ORB_PUPIL_FRAC = 0.62;
+const ORB_PUPIL_TRAVEL = 0.24;
 export const CYCLOPS_STAY_MS: [number, number] = [10_000, 10_000];
 export const HYDRA_HEADS_START = 3;
 export const HYDRA_HEADS_MAX = 7;
@@ -207,7 +228,7 @@ export function sizeBasis(vw: number, vh: number): number {
 }
 
 function pose(file: string, aspect: number, faces: 1 | -1, scale: number, head: Rel, extra: Pick<PoseAsset, 'extraHeads' | 'eye' | 'fadeBottom'> = {}): PoseAsset {
-  return { file: `${ASSET_BASE}/${file}.webp`, aspect, faces, scale, head, ...extra };
+  return { file: `${ASSET_BASE}/${file.includes('.') ? file : `${file}.webp`}`, aspect, faces, scale, head, ...extra };
 }
 
 const CAT_BEHAVIOUR: CreatureBehaviour = {
@@ -224,6 +245,8 @@ const CAT_BEHAVIOUR: CreatureBehaviour = {
   holdX: HOLD_POINT_X,
   holdY: HOLD_POINT_Y,
   pecksPerS: 0,
+  freezeMs: 0,
+  blink: null,
 };
 
 const TREE_WALK_FACE: Rel = { x: 0.4, y: 0.33, w: 0.24, h: 0.18 };
@@ -239,6 +262,70 @@ const CERBERUS_SLEEP_HEADS: Record<string, Rel> = { left: { x: 0.5, y: 0.1, w: 0
 const CERBERUS_SLEEP_MIDDLE: Rel = { x: 0.66, y: 0.1, w: 0.18, h: 0.6 };
 
 export const CREATURE_SPECS: Record<CreatureKind, CreatureSpec> = {
+  statue: {
+    ...CAT_BEHAVIOUR,
+    catchOnSwipe: 1,
+    targetsIn: 'hold',
+    clearsChicken: false,
+    holdX: 0.93,
+    holdY: 0.47,
+    freezeMs: STATUE_FREEZE_MS,
+    kind: 'statue',
+    mode: 'grab',
+    label: 'statue',
+    banner: 'the statue only moves when you stop squeezing',
+    tamedBanner: 'the statue turns back to stone',
+    heightFrac: 0.56,
+    poses: {
+      walk: pose('statue-walk.svg', 0.65, 1, 1, { x: 0.3692, y: 0.15, w: 0.1846, h: 0.14 }, { extraHeads: { 'left-horn': { x: 0.1615, y: 0.09, w: 0.2385, h: 0.175 }, 'right-horn': { x: 0.5231, y: 0.09, w: 0.2385, h: 0.175 } } }),
+      pounce: pose('statue-grab.svg', 0.65, 1, 1, { x: 0.3308, y: 0.15, w: 0.1846, h: 0.14 }, { extraHeads: { 'left-horn': { x: 0.1231, y: 0.09, w: 0.2385, h: 0.175 }, 'right-horn': { x: 0.4846, y: 0.09, w: 0.2385, h: 0.175 } } }),
+      hold: pose('statue-grab.svg', 0.65, 1, 1, { x: 0.3308, y: 0.15, w: 0.1846, h: 0.14 }, { extraHeads: { 'left-horn': { x: 0.1231, y: 0.09, w: 0.2385, h: 0.175 }, 'right-horn': { x: 0.4846, y: 0.09, w: 0.2385, h: 0.175 } } }),
+      sit: pose('statue-rubble.svg', 1.25, 1, 0.5, { x: 0.42, y: 0.425, w: 0.16, h: 0.233 }),
+    },
+    targets: STATUE_HORN_IDS.map((id) => ({ id, label: id.replace('-', ' '), clicks: STATUE_HORN_CLICKS, raw: STATUE_HORN_RAW })),
+    bodyTarget: false,
+    enterMs: 3000,
+    stalkMs: 0,
+    pounceMs: 900,
+    holdMs: [STATUE_HOLD_MS, STATUE_HOLD_MS],
+    stayMs: [STATUE_STAY_MS, STATUE_STAY_MS],
+    leaveMs: 2600,
+    dropId: null,
+    dropChance: 0,
+    sounds: { enter: 'rumble', act: null },
+  },
+  strongman: {
+    ...CAT_BEHAVIOUR,
+    chase: false,
+    targetsIn: 'hold',
+    clearsChicken: false,
+    holdX: 0.5,
+    holdY: 0.105,
+    blink: { openMs: STRONGMAN_EYE_OPEN_MS, closedMs: STRONGMAN_EYE_CLOSED_MS },
+    kind: 'strongman',
+    mode: 'grab',
+    label: 'strongman',
+    banner: 'poke his elbow eyes while they are open',
+    tamedBanner: 'the strongman sits down beaten',
+    heightFrac: 0.58,
+    poses: {
+      walk: pose('strongman-walk.svg', 0.75, 1, 1, { x: 0.4133, y: 0.11, w: 0.1733, h: 0.14 }, { extraHeads: { 'left-eye': { x: 0.0333, y: 0.43, w: 0.1467, h: 0.12 }, 'right-eye': { x: 0.82, y: 0.43, w: 0.1467, h: 0.12 } } }),
+      pounce: pose('strongman-lift.svg', 0.7143, 1, 1.05, { x: 0.4133, y: 0.2, w: 0.1733, h: 0.1333 }, { extraHeads: { 'left-eye': { x: 0.04, y: 0.2571, w: 0.1467, h: 0.1143 }, 'right-eye': { x: 0.8133, y: 0.2571, w: 0.1467, h: 0.1143 } } }),
+      hold: pose('strongman-lift.svg', 0.7143, 1, 1.05, { x: 0.4133, y: 0.2, w: 0.1733, h: 0.1333 }, { extraHeads: { 'left-eye': { x: 0.04, y: 0.2571, w: 0.1467, h: 0.1143 }, 'right-eye': { x: 0.8133, y: 0.2571, w: 0.1467, h: 0.1143 } } }),
+      sit: pose('strongman-beaten.svg', 1.1333, 1, 0.75, { x: 0.4294, y: 0.14, w: 0.1412, h: 0.1867 }),
+    },
+    targets: STRONGMAN_EYE_IDS.map((id) => ({ id, label: id.replace('-', ' '), clicks: STRONGMAN_EYE_CLICKS, raw: STRONGMAN_EYE_RAW })),
+    bodyTarget: false,
+    enterMs: 2200,
+    stalkMs: 0,
+    pounceMs: 900,
+    holdMs: [STRONGMAN_HOLD_MS, STRONGMAN_HOLD_MS],
+    stayMs: null,
+    leaveMs: 1800,
+    dropId: null,
+    dropChance: 0,
+    sounds: { enter: null, act: null },
+  },
   tree: {
     ...CAT_BEHAVIOUR,
     chase: false,
@@ -499,6 +586,8 @@ export interface CreatureState {
   swordIn: boolean;
   swordPulls: number;
   peckAcc: number;
+  frozenUntil: number;
+  flinchAt: number;
 }
 
 function emptyHead(): HydraHead {
@@ -551,6 +640,8 @@ export function createCreatureState(): CreatureState {
     swordIn: false,
     swordPulls: 0,
     peckAcc: 0,
+    frozenUntil: 0,
+    flinchAt: Number.NEGATIVE_INFINITY,
   };
 }
 
@@ -572,6 +663,8 @@ export interface CreatureEls {
   swordHit: HTMLDivElement | null;
   hp: HTMLDivElement | null;
   hpFill: HTMLDivElement | null;
+  pupils: Record<string, HTMLDivElement | null>;
+  lids: Record<string, HTMLDivElement | null>;
 }
 
 export function createCreatureEls(): CreatureEls {
@@ -593,6 +686,8 @@ export function createCreatureEls(): CreatureEls {
     swordHit: null,
     hp: null,
     hpFill: null,
+    pupils: {},
+    lids: {},
   };
 }
 
@@ -731,6 +826,8 @@ export function shiftCreatureTime(s: CreatureState, ms: number): void {
   s.nextFeatherAt -= ms;
   s.nextStrikeAt -= ms;
   s.lastTs -= ms;
+  s.frozenUntil -= ms;
+  s.flinchAt -= ms;
   for (const f of s.feathers) f.born -= ms;
   for (const h of s.heads) h.at -= ms;
 }
@@ -755,8 +852,29 @@ function targetDone(spec: CreatureSpec, s: CreatureState, id: string): boolean {
   return target !== undefined && (s.targetHits[id] ?? 0) >= scaledClicks(target.clicks, s.clickScale);
 }
 
+export function eyeOpen(spec: CreatureSpec, s: CreatureState, id: string): boolean {
+  if (!spec.blink) return true;
+  const period = spec.blink.openMs + spec.blink.closedMs;
+  const index = Math.max(0, spec.targets.findIndex((t) => t.id === id));
+  const t = (((s.lastTs - s.phaseAt + (index * period) / 2) % period) + period) % period;
+  return t < spec.blink.openMs;
+}
+
+export function freezeCreature(s: CreatureState, ts: number): boolean {
+  if (!s.kind) return false;
+  const spec = s.specs[s.kind];
+  if (spec.freezeMs <= 0 || (s.phase !== 'enter' && s.phase !== 'act')) return false;
+  const was = ts < s.frozenUntil;
+  s.frozenUntil = ts + spec.freezeMs;
+  return !was;
+}
+
+export function creatureFrozen(s: CreatureState): boolean {
+  return s.lastTs < s.frozenUntil && (s.phase === 'enter' || s.phase === 'act');
+}
+
 export function targetActive(spec: CreatureSpec, s: CreatureState, id: string): boolean {
-  if (s.phase !== spec.targetsIn || s.tamed || targetDone(spec, s, id)) return false;
+  if (s.phase !== spec.targetsIn || s.tamed || targetDone(spec, s, id) || !eyeOpen(spec, s, id)) return false;
   if (!spec.outerFirst || id !== CERBERUS_MIDDLE) return true;
   return spec.targets.every((t) => t.id === CERBERUS_MIDDLE || targetDone(spec, s, t.id));
 }
@@ -810,6 +928,7 @@ export function tapCreatureTarget(s: CreatureState, targetId: string): TargetTap
   if (!target || !targetActive(spec, s, targetId)) return null;
   s.targetHits[targetId] = (s.targetHits[targetId] ?? 0) + 1;
   s.targetClicks += 1;
+  s.flinchAt = s.lastTs;
   if (spec.targets.every((t) => targetDone(spec, s, t.id))) {
     s.tamed = true;
     return { raw: target.raw, completed: true };
@@ -1145,6 +1264,15 @@ export function tickCreature(s: CreatureState, els: CreatureEls, ctx: CreatureTi
   s.lastTs = ts;
   const pounceGrab = spec.mode === 'grab' && spec.catchOnSwipe === null;
 
+  if (spec.freezeMs > 0 && creatureFrozen(s)) {
+    s.phaseAt += ctx.dtMs;
+    s.poseAt += ctx.dtMs;
+    s.swipeAt += ctx.dtMs;
+    if (s.phase === 'act' && ts - s.enteredAt >= s.stayMs) beginLeave(s, ts, vw, 'walk');
+    render(spec, s, els, ctx);
+    return result;
+  }
+
   if (s.phase === 'enter') {
     if (!s.enterSoundDone) {
       s.enterSoundDone = true;
@@ -1401,7 +1529,9 @@ function render(spec: CreatureSpec, s: CreatureState, els: CreatureEls, ctx: Cre
   const bob = walkBob(s, ts);
   const squash = s.pose === 'stalk' && s.phase === 'enter' ? STALK_SQUASH : 1;
   const wobble = s.phase === 'hold' ? Math.sin(ts / HOLD_WOBBLE_MS) * HOLD_WOBBLE_DEG * 0.3 : 0;
-  const transform = `${flipped ? 'scaleX(-1)' : ''} scaleY(${squash}) rotate(${wobble}deg)`;
+  const flinch = clamp(1 - (ts - s.flinchAt) / FLINCH_MS, 0, 1);
+  const shake = flinch > 0 ? Math.sin((ts - s.flinchAt) / 18) * flinch : 0;
+  const transform = `translateX(${shake * FLINCH_PX}px) ${flipped ? 'scaleX(-1)' : ''} scaleY(${squash}) rotate(${wobble + shake * FLINCH_DEG}deg)`;
   const fade = clamp((ts - s.poseAt) / XFADE_MS, 0, 1);
   const cur = els.imgA;
   const prev = els.imgB;
@@ -1468,6 +1598,7 @@ function render(spec: CreatureSpec, s: CreatureState, els: CreatureEls, ctx: Cre
   }
   if (spec.mode === 'bite') renderHydraHeads(spec, s, els, ctx, vh);
   if (s.kind === 'tree') renderTree(spec, s, els, ctx, vh, box);
+  if (spec.blink) renderOrbEyes(spec, s, els, ctx, box, flipped);
   if (els.hint) {
     const target = activeTargets[0];
     const hintDue = ts - s.phaseAt >= CREATURE_HINT_DELAY_MS;
@@ -1487,7 +1618,7 @@ function render(spec: CreatureSpec, s: CreatureState, els: CreatureEls, ctx: Cre
     const show = s.phase === 'hold' || (spec.mode !== 'grab' && (s.phase === 'act' || s.phase === 'enter')) || (spec.catchOnSwipe !== null && s.phase === 'act');
     els.banner.style.opacity = show && s.banners ? '1' : '0';
     const biting = spec.mode === 'bite' && s.bitingHead !== null;
-    els.banner.textContent = s.tamed ? (s.kind === 'tree' ? 'the tree lets go' : `the ${spec.label} is ${spec.holdAtHead ? 'asleep' : 'tamed'}`) : biting ? 'a hydra head has the chicken! knock that head back' : spec.banner;
+    els.banner.textContent = s.tamed ? (spec.tamedBanner ?? (s.kind === 'tree' ? 'the tree lets go' : `the ${spec.label} is ${spec.holdAtHead ? 'asleep' : 'tamed'}`)) : biting ? 'a hydra head has the chicken! knock that head back' : spec.banner;
   }
   if (els.root) {
     els.root.dataset.phase = s.phase;
@@ -1497,6 +1628,37 @@ function render(spec: CreatureSpec, s: CreatureState, els: CreatureEls, ctx: Cre
     els.root.dataset.heads = String(hydraHeadsAlive(s));
     els.root.dataset.knockbacks = String(s.knockbacks);
     els.root.dataset.biting = s.bitingHead === null ? '0' : '1';
+    els.root.dataset.frozen = creatureFrozen(s) ? '1' : '0';
+  }
+}
+
+function renderOrbEyes(spec: CreatureSpec, s: CreatureState, els: CreatureEls, ctx: CreatureTickCtx, box: Rect, flipped: boolean): void {
+  const drawn = s.pose !== 'sit' && s.phase !== 'done';
+  for (const target of spec.targets) {
+    const pupil = els.pupils[target.id];
+    const lid = els.lids[target.id];
+    if (!pupil || !lid) continue;
+    if (!drawn || !poseAsset(spec, s.pose).extraHeads?.[target.id]) {
+      hide(pupil);
+      hide(lid);
+      continue;
+    }
+    const orb = targetRect(spec, s, box, flipped, target.id);
+    const sclera = { x: orb.x + orb.w * ORB_SCLERA.x, y: orb.y + orb.h * ORB_SCLERA.y, w: orb.w * ORB_SCLERA.w, h: orb.h * ORB_SCLERA.h };
+    const shut = s.tamed || targetDone(spec, s, target.id) || (s.phase === 'hold' && !eyeOpen(spec, s, target.id));
+    if (shut) {
+      hide(pupil);
+      place(lid, sclera);
+      continue;
+    }
+    hide(lid);
+    const size = Math.min(sclera.w, sclera.h) * ORB_PUPIL_FRAC;
+    const cx = sclera.x + sclera.w / 2;
+    const cy = sclera.y + sclera.h / 2;
+    const dx = ctx.chickenCx - cx;
+    const dy = ctx.chickenCy - cy;
+    const d = Math.hypot(dx, dy) || 1;
+    place(pupil, { x: cx + (dx / d) * sclera.w * ORB_PUPIL_TRAVEL - size / 2, y: cy + (dy / d) * sclera.h * ORB_PUPIL_TRAVEL - size / 2, w: size, h: size });
   }
 }
 
@@ -1524,6 +1686,8 @@ export function creatureStateView(s: CreatureState) {
     swordIn: s.swordIn,
     swordPulls: s.swordPulls,
     speed: 1 / s.durationScale,
+    frozen: creatureFrozen(s),
+    eyesOpen: Object.fromEntries((s.kind ? s.specs[s.kind].targets : []).map((t) => [t.id, s.kind ? eyeOpen(s.specs[s.kind], s, t.id) : false])),
     hp: s.kind === 'tree' ? Math.max(0, scaledClicks(TREE_HP, s.clickScale) - (s.targetHits[TREE_BARK_ID] ?? 0)) : null,
   };
 }
@@ -1634,6 +1798,25 @@ export function CreatureLayer({ kind, els, onBody, onTarget }: CreatureLayerProp
           </div>
         </>
       )}
+      {spec.blink &&
+        spec.targets.map((t) => (
+          <div key={`eye-${t.id}`} className="contents">
+            <div
+              ref={(el) => {
+                els.current.pupils[t.id] = el;
+              }}
+              data-testid={`creature-pupil-${t.id}`}
+              className="pointer-events-none absolute top-0 left-0 z-[9] rounded-full bg-[radial-gradient(circle_at_40%_35%,#5b3a1e_0%,#2a170a_45%,#0b0603_70%)] will-change-transform [visibility:hidden]"
+            />
+            <div
+              ref={(el) => {
+                els.current.lids[t.id] = el;
+              }}
+              data-testid={`creature-lid-${t.id}`}
+              className="pointer-events-none absolute top-0 left-0 z-[9] rounded-[50%] border-b-[3px] border-[#5a2f1a] bg-[radial-gradient(circle_at_40%_30%,#f1c3a3,#d6936f)] will-change-transform [visibility:hidden]"
+            />
+          </div>
+        ))}
       {spec.targets.map((t) => (
         <div
           key={t.id}

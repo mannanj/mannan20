@@ -170,7 +170,7 @@ test.describe('Chicken v3', () => {
       await gotoV3(page, 2100);
       await page.waitForFunction(() => (window as unknown as { __chicken: V3Bridge }).__chicken.state().score >= 2100, null, { timeout: 30_000 });
       await forceEra(page, eraId);
-      const at = Math.max(...(GAME_TUNING.eraCreatures[eraId] ?? []).map((c) => c.atMs));
+      const at = Math.max(...(GAME_TUNING.eraCreatures[eraId] ?? []).filter((c) => c.rival).map((c) => c.atMs));
       await fastForward(page, at + 100);
       const duel = page.getByTestId('creature-duel');
       await expect(duel).toHaveAttribute('data-rival', rival, { timeout: DUEL_WAIT_MS });

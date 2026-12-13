@@ -8,6 +8,7 @@ import { CHAIN_DURATION_MS, CLONE_DOM_LIMIT, MULTIPLY_DURATIONS_MS, CURSOR_BUFF_
 import { GAME_TUNING, scaledClicks } from '../src/components/game/game-tuning';
 import { MARTIAN_CLICKS_GOAL } from '../src/components/game/martians';
 import { TREE_DEFEATS_KEY, TREE_DEFEATS_TO_JOIN, TREE_PET, TREE_PET_ITEM_ID } from '../src/components/game/shooter-pets';
+import { STATUE_FREEZE_MS, STATUE_HORN_IDS, STRONGMAN_EYE_CLICKS, STRONGMAN_EYE_IDS } from '../src/components/game/creature-event';
 import { PET_COLORS, PET_NAMES } from '../src/components/game/gear';
 
 const hexToRgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -2247,7 +2248,8 @@ test.describe('chicken game v2 myth eras', () => {
   test('the registry orders fire, big cats, jungle, myth, the gate and the forest one era step apart', () => {
     expect(ENDLESS_ERAS.map((e) => e.id)).toEqual(['fire', 'big-cats', 'jungle', 'myth-1', 'myth-2', GATE_KEY_ERA_ID, 'antlion', 'octopus']);
     ENDLESS_ERAS.forEach((e, i) => expect(e.from).toBe(ENDLESS_FROM + ERA_SCORE_STEP * i));
-    expect(ENDLESS_ERAS[3].creatures.map((c) => c.kind)).toEqual(['cyclops', 'hydra']);
+    expect(ENDLESS_ERAS[2].creatures.map((c) => c.kind)).toEqual(['strongman']);
+    expect(ENDLESS_ERAS[3].creatures.map((c) => c.kind)).toEqual(['cyclops', 'hydra', 'statue']);
     expect(ENDLESS_ERAS[4].creatures.map((c) => c.kind)).toEqual(['cerberus']);
     expect(ENDLESS_ERAS[5].creatures.map((c) => c.kind)).toEqual(['tree', 'tree']);
     expect(CREATURE_SPECS.cyclops.mode).toBe('spectacle');
@@ -2499,6 +2501,63 @@ test.describe('Chicken v2 endless: forest, trees, sword and the render tiers', (
     await expect(page.getByTestId('creature-img')).toHaveAttribute('src', /tree-chipped/);
     await expect(hp).toBeHidden();
     await expect(page.getByTestId('creature-banner')).toHaveText(/lets go/);
+  });
+
+  test('the strongman lifts the chicken; only his open elbow eyes take pokes, closing both beats him', async ({ page }) => {
+    test.setTimeout(90_000);
+    await enterEra(page, 'jungle');
+    expect(await forceCreature(page, 'strongman')).toBe(true);
+    await waitCreaturePhase(page, ['hold'], 30_000);
+    await expect(page.getByTestId('creature-img')).toHaveAttribute('src', /strongman-lift/);
+    const view = () => page.evaluate(() => (window as unknown as { __chicken: { creature: () => { eyesOpen: Record<string, boolean>; targetHits: Record<string, number>; tamed: boolean } } }).__chicken.creature());
+    const [first] = STRONGMAN_EYE_IDS;
+    await expect.poll(async () => (await view()).eyesOpen[first], { timeout: 5000 }).toBe(false);
+    await expect(page.getByTestId(`creature-lid-${first}`)).toBeVisible();
+    await expect(page.getByTestId(`creature-target-${first}`)).toBeHidden();
+    await expect(page.getByTestId(`creature-pupil-${first}`)).toBeHidden();
+    for (let i = 0; i < 300 && !(await view()).tamed; i++) {
+      const v = await view();
+      for (const id of STRONGMAN_EYE_IDS) {
+        const target = page.getByTestId(`creature-target-${id}`);
+        if (v.eyesOpen[id] && (await target.isVisible())) await target.click({ force: true });
+      }
+      await page.waitForTimeout(50);
+    }
+    const done = await view();
+    expect(done.tamed).toBe(true);
+    for (const id of STRONGMAN_EYE_IDS) expect(done.targetHits[id]).toBeGreaterThanOrEqual(scaledClicks(STRONGMAN_EYE_CLICKS, GAME_TUNING.clickScale));
+    await waitCreaturePhase(page, ['sit', 'leave', 'done'], 5000);
+    await expect(page.getByTestId('creature-img')).toHaveAttribute('src', /strongman-beaten/);
+  });
+
+  test('the horned statue freezes while you squeeze, grabs when you stop, and crumbles when both horns break', async ({ page }) => {
+    test.setTimeout(90_000);
+    await enterEra(page, 'myth-1');
+    expect(await forceCreature(page, 'statue')).toBe(true);
+    await waitCreaturePhase(page, ['enter'], 20_000);
+    const frozen = () => page.evaluate(() => (window as unknown as { __chicken: { creature: () => { frozen: boolean; phase: string } } }).__chicken.creature());
+    const chicken = page.getByTestId('chicken').first();
+    const start = await frozen();
+    for (let i = 0; i < 25; i++) {
+      const box = await chicken.boundingBox();
+      if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(STATUE_FREEZE_MS / 5);
+      expect((await frozen()).phase).not.toBe('hold');
+    }
+    expect(start.phase === 'enter' || start.phase === 'act').toBe(true);
+    await expect(page.getByTestId('creature-root')).toHaveAttribute('data-frozen', '1');
+    await waitCreaturePhase(page, ['hold'], 20_000);
+    await expect(page.getByTestId('creature-img')).toHaveAttribute('src', /statue-grab/);
+    for (let i = 0; i < 200; i++) {
+      if ((await forestCreature(page)).tamed) break;
+      for (const id of STATUE_HORN_IDS) {
+        const horn = page.getByTestId(`creature-target-${id}`);
+        if (await horn.isVisible()) await horn.click({ force: true });
+      }
+    }
+    expect((await forestCreature(page)).tamed).toBe(true);
+    await waitCreaturePhase(page, ['sit', 'leave', 'done'], 5000);
+    await expect(page.getByTestId('creature-img')).toHaveAttribute('src', /statue-rubble/);
   });
 
   test('the tree joins as a pet once it has been beaten the required number of times', async ({ page }) => {

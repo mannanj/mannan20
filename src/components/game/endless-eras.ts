@@ -39,7 +39,7 @@ export interface EndlessEraDef {
   creatures: EraCreature[];
 }
 
-export const CAT_OFFSETS_MS: Record<CreatureKind, number> = { kitty: 8000, tiger: 35_000, lion: 65_000, cyclops: 10_000, hydra: 45_000, cerberus: 15_000, tree: 10_000 };
+export const CAT_OFFSETS_MS: Record<CreatureKind, number> = { kitty: 8000, tiger: 35_000, lion: 65_000, cyclops: 10_000, hydra: 45_000, cerberus: 15_000, tree: 10_000, statue: 70_000, strongman: 15_000 };
 export const SECOND_TREE_AT_MS = 55_000;
 export const TREES_PER_FOREST = 2;
 export const LATER_SWORD_TREE_CHANCE = 0.3;
@@ -71,7 +71,7 @@ export const ENDLESS_ERAS: EndlessEraDef[] = [
     from: ENDLESS_FROM + ERA_SCORE_STEP * 2,
     scene: 'jungle',
     pool: ['eggs', 'frenzy', 'cursor5', 'scatter', 'aimbot', 'cursor3', 'multiply10'],
-    creatures: [],
+    creatures: [{ kind: 'strongman', atMs: CAT_OFFSETS_MS.strongman }],
   },
   {
     id: 'myth-1',
@@ -82,6 +82,7 @@ export const ENDLESS_ERAS: EndlessEraDef[] = [
     creatures: [
       { kind: 'cyclops', atMs: CAT_OFFSETS_MS.cyclops },
       { kind: 'hydra', atMs: CAT_OFFSETS_MS.hydra },
+      { kind: 'statue', atMs: CAT_OFFSETS_MS.statue },
     ],
   },
   {

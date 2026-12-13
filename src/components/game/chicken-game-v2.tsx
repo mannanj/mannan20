@@ -320,6 +320,7 @@ import {
 import {
   CLEARANCE_PX,
   CREATURE_ORDER,
+  freezeCreature,
   CreatureLayer,
   createCreatureEls,
   createCreatureState,
@@ -1100,7 +1101,7 @@ const CITY_KEY_ITEM_ID = 'key-to-the-city';
 const SHIELD_TALON_WEIGHT = 2;
 const UNLOCK_TOAST_MS = 6000;
 const REAL_CHICKEN_TOAST = 'real-chicken mode unlocked';
-const SCENE_ERA: Record<CreatureKind, string> = { kitty: 'big-cats', tiger: 'big-cats', lion: 'big-cats', cyclops: 'myth-1', hydra: 'myth-1', cerberus: 'myth-2', tree: 'forest' };
+const SCENE_ERA: Record<CreatureKind, string> = { kitty: 'big-cats', tiger: 'big-cats', lion: 'big-cats', cyclops: 'myth-1', hydra: 'myth-1', cerberus: 'myth-2', tree: 'forest', statue: 'myth-1', strongman: 'jungle' };
 const FOREST_ERA_ID = 'forest';
 const CHIP_COLORS = ['#8b5a2b', '#c49a6c', '#5c3a1a'];
 const CHIPS_PER_CLICK = 4;
@@ -3818,6 +3819,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       const bird = birdRef.current;
       if (!plain && isGripping(bird.phase)) return;
       if (!plain) trapHit(pitRef.current);
+      if (!plain && e) freezeCreature(creatureRef.current, now);
       let award = 1;
       const hyper = hyperRef.current;
       const tp = teleportRef.current;
