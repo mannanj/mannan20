@@ -406,9 +406,8 @@ import { CreatureDuel, type DuelDef } from './creature-duel';
 import { BACKYARD_SCENE_ID, ScenePicker, useSceneLog } from './scene-picker';
 import { VersionPicker } from './version-picker';
 import { boardForVersion, LATEST_GAME_VERSION, type GameVersion } from '@/lib/game-variant';
-import { breakCombo, comboPitch, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT, COMBO_TIERS, CRIT_FACTOR, newCombo, registerHit, type ComboHit } from './chicken-combo';
+import { breakCombo, comboSpeedFactor, COMBO_BEST_KEY, COMBO_SHOW_AT, COMBO_TIERS, CRIT_FACTOR, newCombo, registerHit, type ComboHit } from './chicken-combo';
 import { ComboHud, type ComboHudHandle } from './combo-hud';
-import { pickToyKind, toyChance, toyRate } from './chicken-sound-mix';
 import { downlevelText, nextDownlevel } from './mult-countdown';
 import { NaturalWormhole, VORTEX_MS, VORTEX_PEAK } from './natural-wormhole';
 import { DEPTH_FAR_SCALE, DEPTH_NEAR_SCALE, depthScale, newDepth, pullNear, restScale, stepDepth } from './chicken-depth';
@@ -557,7 +556,6 @@ const SQUASH_PER_COMBO = 0.13;
 const SQUASH_HEAT = 0.12;
 const SQUASH_RELEASE_MS = 95;
 const SQUASH_ATTR_CLEAR_MS = 380;
-const SQUEAK_THRESHOLD = 0.75;
 const HYPER_MIN_SCORE = 30;
 const HYPER_DELAY_MIN_MS = 75_000;
 const HYPER_DELAY_SPREAD_MS = 150_000;
@@ -649,8 +647,6 @@ const HUD_LAYER = 'z-[12]';
 const STAGE_SHAKE_MS = 260;
 const CRIT_SHAKE_PX = 9;
 const TIER_SHAKE_PX = 14;
-const CRIT_CHIME_STEPS = 12;
-const TIER_CHIME_STEPS = 4;
 const POP_RISE_PX = 24;
 const CURSOR_TIMER_GAP_PX = 6;
 const DEPTH_MAX_DT_MS = 50;
@@ -1730,7 +1726,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
   const chainCanvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
-  const { progress, playScream, playPowerUp, playHawk, crackle, dart, squeak, sizzle, playCreature, chime, bonk, playToy } = useChickenSounds();
+  const { progress, playScream, playPowerUp, playHawk, crackle, dart, sizzle, playCreature } = useChickenSounds();
 
   const recordPlay = useCallback((event: SoundEvent) => {
     const log = playsRef.current;
@@ -1953,11 +1949,9 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       }
       depthMaxRef.current = Math.max(depthMaxRef.current, level);
       spawnFeathers(m.x, m.y, 6);
-      squeak(0.35);
-      recordPlay({ type: 'squeak', at: Date.now() });
       syncChicks();
     },
-    [removeChickEl, spawnFeathers, squeak, recordPlay, syncChicks]
+    [removeChickEl, spawnFeathers, recordPlay, syncChicks]
   );
 
   const mergeGroup = useCallback(
@@ -1981,11 +1975,9 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         }
       }
       spawnFeathers(c.x, c.y, 5);
-      squeak(0.35);
-      recordPlay({ type: 'squeak', at: Date.now() });
       syncChicks();
     },
-    [removeChickEl, restoreRoot, setWoundState, spawnFeathers, squeak, recordPlay, syncChicks]
+    [removeChickEl, restoreRoot, setWoundState, spawnFeathers, recordPlay, syncChicks]
   );
 
   const startRelease = useCallback(
@@ -2069,10 +2061,8 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       m.grabDx = clamp(m.x - mouse.x, -CHICK_W, CHICK_W);
       m.grabDy = clamp(m.y - mouse.y, -CHICK_H, CHICK_H);
       spawnFeathers(m.x, m.y, 3);
-      squeak(0.35);
-      recordPlay({ type: 'squeak', at: Date.now() });
     },
-    [convertRoot, spawnFeathers, squeak, recordPlay]
+    [convertRoot, spawnFeathers, recordPlay]
   );
 
   const endHold = useCallback(() => {
@@ -2234,10 +2224,6 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
           const impact = tossStep(m, { w: size.w, h: size.h, vw, vh, groundY }, dt);
           if (impact >= TOSS_SPLIT_IMPACT_MIN) {
             spawnFeathers(m.x, m.y, 2);
-            if (m.phase === 'tossed') {
-              squeak(0.35);
-              recordPlay({ type: 'squeak', at: Date.now() });
-            }
           }
           if (m.phase === 'tossed') {
             if (impact >= TOSS_SPLIT_IMPACT_MIN || ts - m.tossedAt >= TOSS_SPLIT_FALLBACK_MS) {
@@ -2366,7 +2352,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         if (nowMs - pools[i].born >= POOL_LIFE_MS) pools.splice(i, 1);
       }
     },
-    [mergeGroup, landChick, spawnFeathers, squeak, recordPlay, emitDrops]
+    [mergeGroup, landChick, spawnFeathers, recordPlay, emitDrops]
   );
 
   const clickPiece = useCallback((id: number) => {
@@ -2607,10 +2593,6 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         1,
         SQUASH_BASE + (combo.count - 1) * SQUASH_PER_COMBO + heatRef.current * SQUASH_HEAT
       );
-      if (sq >= SQUEAK_THRESHOLD) {
-        squeak(sq);
-        recordPlay({ type: 'squeak', at: Date.now() });
-      }
       if (now < franticUntilRef.current) return;
       if (Math.random() < FRANTIC_SQUEEZE_CHANCE) {
         startFrantic();
@@ -2646,7 +2628,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         }, SQUASH_ATTR_CLEAR_MS);
       }, SQUASH_RELEASE_MS);
     },
-    [squeak, recordPlay, startFrantic]
+    [recordPlay, startFrantic]
   );
 
   const enterSeq = useCallback((next: RocketSeq, now: number) => {
@@ -3791,20 +3773,14 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       const hud = comboHudRef.current;
       hud?.hit(h, streakRef.current.best);
       hud?.pop(x, y - POP_RISE_PX, h.crit ? `crit +${gained}` : `+${gained}`, h.crit ? 'crit' : h.mult > 1 ? 'boost' : 'hit');
-      if (h.crit) {
-        chime(CRIT_CHIME_STEPS);
-        shakeStage(CRIT_SHAKE_PX);
-      }
-      if (h.tierUp) {
-        chime(COMBO_TIERS.indexOf(h.tierUp) * TIER_CHIME_STEPS);
-        shakeStage(TIER_SHAKE_PX);
-      }
+      if (h.crit) shakeStage(CRIT_SHAKE_PX);
+      if (h.tierUp) shakeStage(TIER_SHAKE_PX);
       if (streakTimerRef.current) clearTimeout(streakTimerRef.current);
       streakTimerRef.current = setTimeout(loseStreak, h.windowMs);
       comboUntilRef.current = performance.now() + h.windowMs;
       comboMultRef.current = h.mult;
     },
-    [chime, shakeStage, loseStreak]
+    [shakeStage, loseStreak]
   );
 
   const missStage = useCallback(
@@ -3813,9 +3789,9 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
       if (isScriptedStage(stageRef.current) || aimOnRef.current()) return;
       comboHudRef.current?.pop(e.clientX, e.clientY, 'miss', 'miss');
       if (streakRef.current.count === 0) return;
-      if (loseStreak() >= COMBO_SHOW_AT) bonk();
+      loseStreak();
     },
-    [loseStreak, bonk]
+    [loseStreak]
   );
 
   useEffect(() => {
@@ -3921,9 +3897,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         const rate =
           TIERS[newTier].screamRate * (1 - SCREAM_JITTER / 2 + Math.random() * SCREAM_JITTER);
         const hawkCall = screamOverrideRef.current === 'hawk';
-        const pitch = streakHit ? comboPitch(streakHit.count) : 1;
-        const toyTurn = !hawkCall && Math.random() < toyChance();
-        const played = silent ? null : hawkCall ? playHawk() : toyTurn ? playToy(pickToyKind(Math.random()), toyRate(pitch, Math.random())) : playScream(rate * pitch);
+        const played = silent ? null : hawkCall ? playHawk() : playScream(rate);
         if (played) {
           recordPlay({ type: hawkCall ? 'hawk' : 'scream', key: played.key, rate: played.rate, at: Date.now() });
         }
@@ -3950,7 +3924,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
         setCountdown(ceremony.value);
       }
     },
-    [playPowerUp, playScream, playHawk, recordPlay, spawnShards, spawnFeathers, applySquash, enterStage, checkOrbSchedule, restoreBirdSnapshot, showStreakHit, comboOn, playToy]
+    [playPowerUp, playScream, playHawk, recordPlay, spawnShards, spawnFeathers, applySquash, enterStage, checkOrbSchedule, restoreBirdSnapshot, showStreakHit, comboOn]
   );
 
   useEffect(() => {
@@ -4655,8 +4629,6 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
           const rubber = rubberElRef.current;
           if (rubber) {
             rubber.classList.add('chicken-mega-squeeze');
-            squeak(1);
-            recordPlay({ type: 'squeak', at: Date.now() });
             const mp = physicsRef.current;
             hitRef.current(undefined, false, { x: mp.x + CHICKEN_W / 2, y: mp.y + CHICKEN_H / 2 }, MEGA_SQUEEZE_POINTS);
             setBonus({ amount: MEGA_SQUEEZE_POINTS, id: performance.now() });
@@ -5742,8 +5714,6 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
                 sizeBoostRef.current + SIZE_BOOST_PER_MERGE
               );
               spawnFeathers(chickenCx, p.y + CHICKEN_H / 2, 5);
-              squeak(0.35);
-              recordPlay({ type: 'squeak', at: Date.now() });
               continue;
             }
           } else if (motion.fleeing) {
@@ -5989,7 +5959,7 @@ function ChickenGameInner({ tuning, version }: { tuning: GameTuning; version: Pl
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [crackle, recordPlay, addGhost, spawnKid, removeKid, squeak, spawnFeathers, beginPortal, startKidMerge, tickAbilities, tickHold, tickChicks, enterStage, enterSeq, openGate]);
+  }, [crackle, recordPlay, addGhost, spawnKid, removeKid, spawnFeathers, beginPortal, startKidMerge, tickAbilities, tickHold, tickChicks, enterStage, enterSeq, openGate]);
 
   const morph = morphForScore(evo);
   const renderAuraLevel = auraLevelFor(evo, 1);

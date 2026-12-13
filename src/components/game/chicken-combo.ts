@@ -21,8 +21,6 @@ export const CRIT_BASE_CHANCE = 0.05;
 export const CRIT_PER_COMBO = 0.001;
 export const CRIT_MAX_CHANCE = 0.15;
 export const CRIT_FACTOR = 5;
-export const COMBO_PITCH_PER_HIT = 0.012;
-export const COMBO_PITCH_MAX_HITS = 40;
 export const COMBO_BEST_KEY = 'chicken-best-combo';
 export const COMBO_SPEED_PER_MULT = 0.15;
 
@@ -87,10 +85,6 @@ export function breakCombo(state: ComboState): number {
   state.count = 0;
   state.lastAt = 0;
   return lost;
-}
-
-export function comboPitch(count: number): number {
-  return 1 + Math.min(count, COMBO_PITCH_MAX_HITS) * COMBO_PITCH_PER_HIT;
 }
 
 export function comboSpeedFactor(state: ComboState, now: number): number {

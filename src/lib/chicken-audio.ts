@@ -37,25 +37,7 @@ export const SCREAM_TUNING: Record<string, { weight: number; rateMul: number }> 
   dramatic: { weight: 0.5, rateMul: 1.22 },
 };
 
-export type ToyKind = 'squeak' | 'honk' | 'wail';
-
-export const TOYS: (SoundDef & { kind: ToyKind })[] = [
-  { key: 'rubber-squeak-1', file: 'rubber-squeak-1.mp3', volume: 0.8, kind: 'squeak' },
-  { key: 'rubber-squeak-2', file: 'rubber-squeak-2.mp3', volume: 0.8, kind: 'squeak' },
-  { key: 'rubber-squeak-3', file: 'rubber-squeak-3.mp3', volume: 0.7, kind: 'squeak' },
-  { key: 'rubber-squeak-4', file: 'rubber-squeak-4.mp3', volume: 0.7, kind: 'squeak' },
-  { key: 'rubber-squeak-6', file: 'rubber-squeak-6.mp3', volume: 0.7, kind: 'squeak' },
-  { key: 'rubber-honk-1', file: 'rubber-honk-1.mp3', volume: 0.8, kind: 'honk' },
-  { key: 'rubber-honk-2', file: 'rubber-honk-2.mp3', volume: 0.8, kind: 'honk' },
-  { key: 'rubber-honk-3', file: 'rubber-honk-3.mp3', volume: 0.8, kind: 'honk' },
-  { key: 'rubber-honk-4', file: 'rubber-honk-4.mp3', volume: 0.8, kind: 'honk' },
-  { key: 'rubber-wail-1', file: 'rubber-wail-1.mp3', volume: 0.8, kind: 'wail' },
-  { key: 'rubber-wail-2', file: 'rubber-wail-2.mp3', volume: 0.75, kind: 'wail' },
-  { key: 'rubber-wail-3', file: 'rubber-wail-3.mp3', volume: 0.75, kind: 'wail' },
-];
-export const TOY_HONK_CHANCE = 0.3;
-
-const SCREAM_VOLUMES = new Map([...SCREAMS, ...TOYS].map((def) => [def.key, def.volume]));
+const SCREAM_VOLUMES = new Map(SCREAMS.map((def) => [def.key, def.volume]));
 const SCREAM_FADE_OUT_MS = 28;
 
 export type CreatureSoundKey = 'meow' | 'hiss' | 'growl' | 'roar' | 'rumble' | 'snake' | 'bark' | 'creak' | 'chop' | 'swordpull' | 'slash' | 'jeff' | 'monkey';
@@ -99,16 +81,6 @@ const SCREAM_IDLE_SWAP_MS = 8000;
 const REVERB_SECONDS = 0.7;
 const REVERB_WET = 0.14;
 const EXP_FLOOR = 0.0001;
-const CHIME_BASE_HZ = 880;
-const CHIME_MAX_STEPS = 24;
-const CHIME_NOTES = [1, 1.26, 1.5];
-const CHIME_STEP_S = 0.045;
-const CHIME_GAIN = 0.07;
-const CHIME_DECAY_S = 0.32;
-const BONK_FROM_HZ = 220;
-const BONK_TO_HZ = 70;
-const BONK_S = 0.16;
-const BONK_GAIN = 0.12;
 
 type ProgressListener = (progress: LoadProgress) => void;
 
@@ -336,39 +308,6 @@ class EffectsSynth {
     makeVoice(2.01, 0.016 + 0.01 * d);
   }
 
-  chime(level: number): void {
-    const t = this.ctx.currentTime;
-    const base = CHIME_BASE_HZ * Math.pow(2, Math.min(level, CHIME_MAX_STEPS) / 12);
-    CHIME_NOTES.forEach((ratio, i) => {
-      const at = t + i * CHIME_STEP_S;
-      const osc = this.ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(base * ratio, at);
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(EXP_FLOOR, at);
-      gain.gain.exponentialRampToValueAtTime(CHIME_GAIN, at + 0.006);
-      gain.gain.exponentialRampToValueAtTime(EXP_FLOOR, at + CHIME_DECAY_S);
-      osc.connect(gain).connect(this.ctx.destination);
-      osc.start(at);
-      osc.stop(at + CHIME_DECAY_S + 0.02);
-    });
-  }
-
-  bonk(): void {
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(BONK_FROM_HZ, t);
-    osc.frequency.exponentialRampToValueAtTime(BONK_TO_HZ, t + BONK_S);
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(EXP_FLOOR, t);
-    gain.gain.exponentialRampToValueAtTime(BONK_GAIN, t + 0.005);
-    gain.gain.exponentialRampToValueAtTime(EXP_FLOOR, t + BONK_S);
-    osc.connect(gain).connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + BONK_S + 0.02);
-  }
-
   riser(final: boolean): void {
     const t = this.ctx.currentTime;
     const duration = final ? 1.1 : 0.8;
@@ -432,8 +371,6 @@ class ChickenAudio {
   private screams = new Map<string, Howl>();
   private risers = new Map<string, Howl>();
   private hawks = new Map<string, Howl>();
-  private toys = new Map<string, Howl>();
-  private lastToyKey: string | null = null;
   private hawkIndex = 0;
   private creatures = new Map<CreatureSoundKey, Howl>();
   private lastHawkAt = 0;
@@ -441,7 +378,7 @@ class ChickenAudio {
   private progress: LoadProgress = {
     loaded: 0,
     failed: 0,
-    total: SCREAMS.length + RISERS.length + HAWKS.length + TOYS.length,
+    total: SCREAMS.length + RISERS.length + HAWKS.length,
     done: false,
   };
   private initialized = false;
@@ -476,28 +413,6 @@ class ChickenAudio {
         this.settle(howl !== null);
       });
     }
-    for (const def of TOYS) {
-      loadWithFallback(def, (howl) => {
-        if (howl) this.toys.set(def.key, howl);
-        this.settle(howl !== null);
-      });
-    }
-  }
-
-  playToy(kind: ToyKind, rate: number): ScreamResult | null {
-    this.resumeContext();
-    const pool = TOYS.filter((def) => def.kind === kind && this.toys.has(def.key) && def.key !== this.lastToyKey);
-    const def = pool[Math.floor(Math.random() * pool.length)];
-    const howl = def ? this.toys.get(def.key) : undefined;
-    if (!def || !howl) return null;
-    this.lastToyKey = def.key;
-    this.lastScreamAt = Date.now();
-    this.fadeOutLastScream();
-    const id = howl.play();
-    howl.volume(def.volume, id);
-    howl.rate(rate, id);
-    this.lastPlay = { key: def.key, howl, id };
-    return { key: def.key, rate };
   }
 
   private settle(loaded: boolean): void {
@@ -678,16 +593,6 @@ class ChickenAudio {
   squeak(depth: number): void {
     this.resumeContext();
     this.ensureSynth()?.squeak(depth);
-  }
-
-  chime(level: number): void {
-    this.resumeContext();
-    this.ensureSynth()?.chime(level);
-  }
-
-  bonk(): void {
-    this.resumeContext();
-    this.ensureSynth()?.bonk();
   }
 
   sizzle(level: number): void {
